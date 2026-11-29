@@ -235,11 +235,21 @@ export interface FeedbackItem {
 
 export type TransportComplaintCategory =
   | 'trato_irrespetuoso'
-  | 'negativa_servicio'
-  | 'riesgo_peatonal'
-  | 'conduccion_peligrosa'
-  | 'cobro_excesivo'
   | 'posible_ebriedad'
+  | 'cobro_excesivo'
+  | 'conduccion_peligrosa'
+  | 'accidente'
+  | 'riesgo_peatonal'
+  | 'mal_estado'
+  | 'sobrecupo'
+  | 'negativa_servicio'
+  | 'ruta_incumplida'
+  | 'problema_pasaje'
+  | 'maltrato'
+  | 'discriminacion'
+  | 'robo'
+  | 'acoso'
+  | 'buen_servicio'
   | 'otro';
 
 export type TransportComplaintDirection = 'ida' | 'vuelta' | 'no_sabe';

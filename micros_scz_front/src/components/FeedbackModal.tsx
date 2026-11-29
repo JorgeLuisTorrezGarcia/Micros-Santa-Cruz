@@ -3,6 +3,7 @@ import { FeedbackCategory, FeedbackTargetType } from '../types.ts';
 import { submitFeedback } from '../services/communityService.ts';
 import { getUserFriendlyError } from '../services/apiClient.ts';
 import { X, Star, MessageSquarePlus, CheckCircle2 } from 'lucide-react';
+import { SocialSupportLinks } from './SocialSupportLinks.tsx';
 
 interface FeedbackModalProps {
   isOpen: boolean;
@@ -238,6 +239,9 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({
                 >
                   {isSubmitting ? 'Enviando...' : 'Enviar reporte'}
                 </button>
+              </div>
+              <div className="border-t border-slate-800 pt-3">
+                <SocialSupportLinks compact />
               </div>
             </>
           )}

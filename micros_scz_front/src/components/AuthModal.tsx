@@ -5,7 +5,8 @@ import {
   ApiClientError,
   getUserFriendlyError,
 } from '../services/apiClient.ts';
-import { X, LogOut, ShieldCheck, Cloud, CloudOff, User } from 'lucide-react';
+import { X, LogOut, ShieldCheck, Cloud, CloudOff } from 'lucide-react';
+import { SocialSupportLinks } from './SocialSupportLinks.tsx';
 
 declare global {
   interface Window {
@@ -300,11 +301,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <User className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-bold text-slate-100">
-              {user ? 'Tu cuenta' : 'Iniciar sesión con Google'}
-            </h2>
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/assets/simu_navideño.png"
+              alt=""
+              className="h-11 w-11 shrink-0 rounded-xl object-cover border border-slate-700"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-100">SIMU</p>
+              <p className="text-[10px] leading-tight text-slate-400">
+                Sistema Interactivo de Microbuses Urbanos
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -317,6 +325,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <div className="p-4 space-y-4">
+          <h2 className="text-sm font-bold text-slate-100">
+            {user ? 'Tu cuenta' : 'Iniciar sesión con Google'}
+          </h2>
           {user ? (
             <AuthAccountSection
               user={user}
@@ -333,6 +344,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               errorMsg={errorMsg}
             />
           )}
+          <div className="border-t border-slate-800 pt-3">
+            <SocialSupportLinks compact />
+          </div>
         </div>
       </div>
     </div>

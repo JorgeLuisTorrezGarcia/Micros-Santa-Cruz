@@ -1,5 +1,6 @@
 import React from 'react';
 import { Bus, Map, CheckCircle2, X } from 'lucide-react';
+import { SocialSupportLinks } from './SocialSupportLinks.tsx';
 
 interface InfoModalProps {
   isOpen: boolean;
@@ -106,13 +107,16 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, onClose }) => {
         </div>
 
         {/* Footer */}
-        <div className="pt-2 border-t border-slate-800 flex justify-end">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shadow-md"
-          >
-            Entendido, volver al mapa
-          </button>
+        <div className="pt-3 border-t border-slate-800 space-y-3">
+          <SocialSupportLinks compact />
+          <div className="flex justify-end">
+            <button
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition shadow-md min-h-[44px]"
+            >
+              Entendido, volver al mapa
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Copy,
+  ExternalLink,
   CheckCircle2,
   LocateFixed,
   MapPin,
+  Share2,
   TriangleAlert,
   X,
 } from 'lucide-react';
@@ -14,6 +17,8 @@ import type {
 } from '../types.ts';
 import { getUserFriendlyError } from '../services/apiClient.ts';
 import { submitTransportComplaint } from '../services/communityService.ts';
+import { SocialSupportLinks } from './SocialSupportLinks.tsx';
+import { buildComplaintShareText } from '../utils/complaint-sharing.ts';
 
 interface TransportComplaintModalProps {
   isOpen: boolean;
@@ -31,15 +36,29 @@ interface TransportComplaintModalProps {
 
 const CATEGORY_OPTIONS: Array<{
   value: TransportComplaintCategory;
+  grupo: string;
   label: string;
 }> = [
-  { value: 'trato_irrespetuoso', label: 'Trato irrespetuoso o discriminatorio' },
-  { value: 'negativa_servicio', label: 'No quiso recoger a un pasajero' },
-  { value: 'riesgo_peatonal', label: 'Riesgo para peatones o paso peatonal' },
-  { value: 'conduccion_peligrosa', label: 'Exceso de velocidad o conducción peligrosa' },
-  { value: 'cobro_excesivo', label: 'Cobro de pasaje excesivo' },
-  { value: 'posible_ebriedad', label: 'Posible conducción bajo efectos del alcohol' },
-  { value: 'otro', label: 'Otro incidente' },
+  // Conducción
+  { value: 'conduccion_peligrosa', grupo: 'conduccion', label: 'Exceso de velocidad o conducción peligrosa' },
+  { value: 'accidente', grupo: 'conduccion', label: 'Accidente o casi accidente' },
+  { value: 'riesgo_peatonal', grupo: 'conduccion', label: 'Riesgo para peatones o cruce peatonal' },
+  // Vehículo
+  { value: 'mal_estado', grupo: 'vehiculo', label: 'Micro en mal estado' },
+  { value: 'sobrecupo', grupo: 'vehiculo', label: 'Sobrecupo o hacinamiento' },
+  // Servicio y trato
+  { value: 'negativa_servicio', grupo: 'servicio', label: 'No se detuvo o no quiso recoger' },
+  { value: 'ruta_incumplida', grupo: 'servicio', label: 'No completó la ruta o se desvió' },
+  { value: 'problema_pasaje', grupo: 'servicio', label: 'Problema con el pasaje' },
+  { value: 'maltrato', grupo: 'servicio', label: 'Maltrato verbal o físico' },
+  { value: 'discriminacion', grupo: 'servicio', label: 'Discriminación' },
+  // Seguridad personal (tratamiento aparte)
+  { value: 'robo', grupo: 'seguridad', label: 'Robo o arrebato' },
+  { value: 'acoso', grupo: 'seguridad', label: 'Acoso' },
+  // Otros
+  { value: 'cobro_excesivo', grupo: 'otro', label: 'Cobro de pasaje excesivo' },
+  { value: 'buen_servicio', grupo: 'positivo', label: 'Buen servicio' },
+  { value: 'otro', grupo: 'otro', label: 'Otro' },
 ];
 
 function getLocalDateTimeValue(): string {
@@ -62,7 +81,7 @@ export function TransportComplaintModal({
   const [lineLabel, setLineLabel] = useState('');
   const [internalNumber, setInternalNumber] = useState('');
   const [category, setCategory] =
-    useState<TransportComplaintCategory>('trato_irrespetuoso');
+    useState<TransportComplaintCategory>('conduccion_peligrosa');
   const [direction, setDirection] =
     useState<TransportComplaintDirection>('no_sabe');
   const [occurredAtLocal, setOccurredAtLocal] = useState(getLocalDateTimeValue);
@@ -73,13 +92,16 @@ export function TransportComplaintModal({
   const [isLocating, setIsLocating] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [shareText, setShareText] = useState('');
+  const [isShareDialogOpen, setIsShareDialogOpen] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
   const locationRequestId = useRef(0);
 
   useEffect(() => {
     locationRequestId.current += 1;
     setLineLabel('');
     setInternalNumber('');
-    setCategory('trato_irrespetuoso');
+    setCategory('conduccion_peligrosa');
     setDirection('no_sabe');
     setOccurredAtLocal(getLocalDateTimeValue());
     setStopReference('');
@@ -88,6 +110,9 @@ export function TransportComplaintModal({
     setIsLocating(false);
     setErrorMessage(null);
     setSubmitted(false);
+    setShareText('');
+    setIsShareDialogOpen(false);
+    setCopyStatus('');
     onLocationChange(null, null);
   }, [resetToken, onLocationChange]);
 
@@ -133,7 +158,52 @@ export function TransportComplaintModal({
   const handleClose = () => {
     locationRequestId.current += 1;
     setIsLocating(false);
+    setIsShareDialogOpen(false);
     onClose();
+  };
+
+  const handleCopyShareText = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopyStatus('Texto copiado');
+    } catch (error: unknown) {
+      console.error('No se pudo copiar el texto de la denuncia:', error);
+      setCopyStatus('No pudimos copiar el texto');
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!navigator.share) {
+      await handleCopyShareText();
+      return;
+    }
+
+    try {
+      await navigator.share({
+        title: 'Denuncia de incidente de transporte',
+        text: shareText,
+      });
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      console.error('No se pudo abrir el menú de compartir:', error);
+      await handleCopyShareText();
+    }
+  };
+
+  const handleFacebookShare = () => {
+    const currentUrl = window.location.href;
+    const facebookUrl =
+      'https://www.facebook.com/sharer/sharer.php?' +
+      new URLSearchParams({
+        u: currentUrl,
+        quote: shareText,
+      }).toString();
+    window.open(facebookUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleTikTokShare = async () => {
+    await handleCopyShareText();
+    window.open('https://www.tiktok.com/upload', '_blank', 'noopener,noreferrer');
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -183,7 +253,9 @@ export function TransportComplaintModal({
     setIsSubmitting(true);
     try {
       await submitTransportComplaint(payload);
+      setShareText(buildComplaintShareText(payload));
       setSubmitted(true);
+      setIsShareDialogOpen(true);
     } catch (error: unknown) {
       console.error('No se pudo enviar la denuncia de transporte:', error);
       setErrorMessage(
@@ -239,13 +311,26 @@ export function TransportComplaintModal({
               Se guardó de forma privada para revisión. El envío no significa
               que el incidente ya haya sido verificado.
             </p>
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition"
-            >
-              Listo
-            </button>
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setIsShareDialogOpen(true)}
+                className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition min-h-[44px] inline-flex items-center gap-2"
+              >
+                <Share2 className="h-4 w-4" />
+                Publicar mi denuncia
+              </button>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition min-h-[44px]"
+              >
+                Ahora no
+              </button>
+            </div>
+            <div className="border-t border-slate-800 pt-3">
+              <SocialSupportLinks compact className="justify-center" />
+            </div>
           </div>
         ) : (
           <form
@@ -487,6 +572,10 @@ export function TransportComplaintModal({
               Enviarlo no confirma que la situación haya sido verificada.
             </p>
 
+            <div className="border-t border-slate-800 pt-3">
+              <SocialSupportLinks compact />
+            </div>
+
             <div className="flex justify-end gap-2 pt-1">
               <button
                 type="button"
@@ -504,6 +593,92 @@ export function TransportComplaintModal({
               </button>
             </div>
           </form>
+        )}
+        {isShareDialogOpen && (
+          <div
+            className="absolute inset-0 z-[60] flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="complaint-share-title"
+            onClick={() => setIsShareDialogOpen(false)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-400">
+                    Si quieres dar visibilidad
+                  </p>
+                  <h3
+                    id="complaint-share-title"
+                    className="mt-1 text-sm font-bold text-slate-100"
+                  >
+                    Publica tu denuncia
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsShareDialogOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+                  aria-label="Cerrar publicación"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <textarea
+                value={shareText}
+                onChange={(event) => setShareText(event.target.value)}
+                rows={10}
+                maxLength={4000}
+                aria-label="Texto de la denuncia para compartir"
+                className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+
+              {copyStatus && (
+                <p role="status" className="mt-2 text-[11px] text-sky-300">
+                  {copyStatus}
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyShareText}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                >
+                  <Copy className="h-4 w-4" />
+                  Copiar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-500"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Compartir
+                </button>
+                <button
+                  type="button"
+                  onClick={handleFacebookShare}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                >
+                  <ExternalLink className="h-4 w-4 text-sky-400" />
+                  Facebook
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTikTokShare}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                >
+                  <ExternalLink className="h-4 w-4 text-slate-100" />
+                  TikTok
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </section>
     </div>

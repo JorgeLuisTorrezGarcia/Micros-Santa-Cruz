@@ -28,6 +28,7 @@ import {
   downloadVideoBlob,
   getVideoDimensions,
 } from '../utils/navigation-video-recorder.ts';
+import { SocialSupportLinks } from './SocialSupportLinks.tsx';
 
 interface NavigationAnimationModalProps {
   isOpen: boolean;
@@ -603,6 +604,9 @@ export const NavigationAnimationModal: React.FC<NavigationAnimationModalProps> =
         playbackSpeed={playbackSpeed}
         setPlaybackSpeed={setPlaybackSpeed}
       />
+      <div className="flex-none px-3 pb-3 bg-slate-900/95 border-t border-slate-800">
+        <SocialSupportLinks compact />
+      </div>
       </div>
     </div>
   );
