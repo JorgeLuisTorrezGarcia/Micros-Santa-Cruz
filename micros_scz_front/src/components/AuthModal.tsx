@@ -303,7 +303,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/assets/simu_navideño.png"
+              src="/assets/simu_navideño2.png"
               alt=""
               className="h-11 w-11 shrink-0 rounded-xl object-cover border border-slate-700"
             />
