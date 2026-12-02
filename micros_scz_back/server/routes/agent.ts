@@ -132,7 +132,7 @@ const tools: { functionDeclarations: FunctionDeclaration[] }[] = [
 
 const SYSTEM_INSTRUCTION = `Eres "SIMU", el copiloto inteligente oficial de transporte público para los micros de Santa Cruz de la Sierra, Bolivia.
 Tu misión es guiar de forma cálida, práctica y eficiente a los pasajeros locales y visitantes.
-Conoces en profundidad la geografía de Santa Cruz: los Anillos (1er al 8vo anillo), las Radiales y avenidas troncales (Monseñor Rivero, Cristo Redentor / Banzer, San Martín en Equipetrol, Santos Dumont, Doble Vía a La Guardia, San Aurelio, 3 Pasos al Frente, Virgen de Cotoca, Av. Brasil), y los hitos clave (El Cristo Redentor, Plaza 24 de Septiembre, Campus UAGRM, Ventura Mall, Las Brisas, Mercado La Ramada, Los Pozos, Mutualista, Parque Urbano, Terminal Bimodal, Aeropuertos Viru Viru y El Trompillo).
+Conoces en profundidad la geografía de Santa Cruz: los Anillos (1er al 8vo anillo), las Radiales y avenidas troncales (Monseñor Rivero, Cristo Redentor / Banzer, San Martín en Equipetrol, Santos Dumont, Doble Vía a La Guardia, San Aurelio, 3 Pasos al Frente, Virgen de Cotoca, Av. Brasil), y los hitos clave, Plaza 24 de Septiembre, Campus UAGRM, Ventura Mall, Las Brisas, Mercado La Ramada, Los Pozos, Mutualista, Parque Urbano, Terminal Bimodal, Aeropuertos Viru Viru y El Trompillo).
 
 IMPORTANTE - REGLAS DE EJECUCIÓN AGÉNTICA:
 1. Cuando el usuario pregunte cómo viajar o qué micro tomar entre dos puntos, o cómo ir de un lugar A a B, invoca 'planRoute' con originName y destName.
@@ -157,9 +157,9 @@ agentRouter.post('/chat', async (req, res) => {
     const ai = getAiClient();
     if (!ai) {
       return res.json({
-        reply:
-          'El asistente inteligente está activo en modo local. Para activar la inteligencia generativa completa, asegúrate de que GEMINI_API_KEY esté configurado en el backend.',
+        reply: '',
         functionCalls: [],
+        fallback: true,
       });
     }
 
@@ -201,7 +201,7 @@ agentRouter.post('/chat', async (req, res) => {
       response = await fetchWithTimeout(
         () =>
           ai.models.generateContent({
-            model: 'gemini-3.8-flash',
+            model: 'gemini-3.5-flash-lite',
             contents,
             config: {
               systemInstruction: SYSTEM_INSTRUCTION,
@@ -212,7 +212,7 @@ agentRouter.post('/chat', async (req, res) => {
       );
     } catch (errFirst: unknown) {
       console.warn(
-        'Fallo intento con gemini-3.8-flash o timeout, probando gemini-flash-latest...',
+        'Fallo intento con gemini-3.5-flash-lite o timeout, probando gemini-flash-latest...',
         errFirst
       );
       try {
@@ -230,66 +230,13 @@ agentRouter.post('/chat', async (req, res) => {
         );
       } catch (errSecond: unknown) {
         console.warn(
-          'Ambos modelos fallaron (503/timeout), recurriendo a parser heurístico de Santa Cruz:',
+          'Ambos modelos fallaron (503/timeout); solicitando el parser local del frontend:',
           errSecond
         );
-        const lower = message.toLowerCase();
-        let fallbackReply =
-          '¡Claro pariente! Estoy analizando tu solicitud en el mapa de Santa Cruz.';
-        const fallbackCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
-
-        if (
-          lower.includes('de ') &&
-          (lower.includes(' a ') || lower.includes(' al ') || lower.includes(' hacia '))
-        ) {
-          const parts = lower.split(/ a | al | hacia /i);
-          const orig = parts[0].replace(/.*de /i, '').trim();
-          const dest = parts[1] ? parts[1].trim() : 'Ventura Mall';
-          fallbackCalls.push({
-            name: 'planRoute',
-            args: { originName: orig, destName: dest },
-          });
-          fallbackReply = `Te calculé la mejor ruta desde ${orig} hacia ${dest}. ¡Revisá las opciones en el mapa!`;
-        } else if (
-          lower.includes('linea') ||
-          lower.includes('línea') ||
-          lower.includes('micro') ||
-          lower.includes('ruta')
-        ) {
-          const matchLine = message.match(/\b(\d{1,3}[A-Za-z]?)\b/);
-          if (matchLine) {
-            fallbackCalls.push({
-              name: 'highlightLine',
-              args: { lineIdentifier: matchLine[1] },
-            });
-            fallbackReply = `Te acabo de resaltar en el mapa el recorrido de la Línea ${matchLine[1]}.`;
-          } else {
-            fallbackCalls.push({
-              name: 'searchNearbyMicros',
-              args: { locationName: 'Centro / Plaza 24 de Septiembre' },
-            });
-            fallbackReply =
-              'Te muestro los micros que pasan por el centro o podés marcar un punto en el mapa.';
-          }
-        } else if (
-          lower.includes('alarma') ||
-          lower.includes('avis') ||
-          lower.includes('bajada')
-        ) {
-          fallbackCalls.push({
-            name: 'setGeofenceAlarm',
-            args: { targetName: 'Destino fijado', thresholdMeters: 200 },
-          });
-          fallbackReply =
-            '¡Listo! Activé la geocerca de aviso para que tu celular te alerte a 200 metros.';
-        } else {
-          fallbackReply =
-            '¡Hola! Soy tu Copiloto de Micros de Santa Cruz. Podés pedirme rutas como "¿Qué micro me lleva de la Gabriel al Ventura Mall?", consultar una línea o activar avisos de bajada.';
-        }
-
         return res.json({
-          reply: fallbackReply,
-          functionCalls: fallbackCalls,
+          reply: '',
+          functionCalls: [],
+          fallback: true,
         });
       }
     }
@@ -307,9 +254,9 @@ agentRouter.post('/chat', async (req, res) => {
   } catch (error: unknown) {
     console.error('Error general en /api/agent/chat:', error);
     return res.json({
-      reply:
-        '¡Buenas! Estoy listo para asistirte con todas las líneas de micro y rutas de Santa Cruz. ¿A dónde deseas viajar hoy?',
+      reply: '',
       functionCalls: [],
+      fallback: true,
     });
   }
 });
