@@ -27,7 +27,6 @@ import {
   ChevronUp,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   User,
   ShieldCheck,
   MessageSquarePlus,
@@ -44,8 +43,12 @@ type MapStyleProps = {
   onMapStyleChange: (style: MapStyleKey) => void;
 };
 
+const SimuNavidenoIcon = ({ className }: { className?: string }) => (
+  <img src="/assets/simu_navideño.svg" alt="" className={className} />
+);
+
 const tabsConfig = [
-    { id: 'copilot', label: 'SIMU', icon: Sparkles },
+    { id: 'copilot', label: 'SIMU', icon: SimuNavidenoIcon },
     { id: 'lines', label: 'Líneas', icon: Bus },
     { id: 'near', label: 'Cerca', icon: Radar },
     { id: 'route', label: 'Navegación', icon: RouteIcon },
@@ -64,9 +67,9 @@ function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
             role="img"
             aria-label="SIMU"
             title="SIMU"
-            className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-600 to-green-400 flex items-center justify-center text-white shadow-md shadow-emerald-950/50"
+            className="w-8 h-8 flex items-center justify-center"
           >
-            <Bus className="w-4 h-4" />
+            <SimuNavidenoIcon className="w-6 h-6" />
           </div>
           <span className="inline-flex md:hidden text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-white-400 border border-emerald-500/30">
             Santa Cruz 
@@ -119,7 +122,7 @@ function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
         <div className="hidden md:flex items-center gap-1.5 sm:gap-2">
           {isLoading && (
             <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 text-xs animate-pulse">
-              <Sparkles className="w-3.5 h-3.5" />
+              <SimuNavidenoIcon className="w-3.5 h-3.5" />
               <span>Procesando...</span>
             </div>
           )}

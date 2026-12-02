@@ -6,14 +6,10 @@ import {
   POIItem,
   RouteItem,
 } from '../types.ts';
-import { sendAgentMessage, speakText, stopSpeaking } from '../services/agentService.ts';
+import { sendAgentMessage } from '../services/agentService.ts';
 import {
   Sparkles,
   Send,
-  Mic,
-  MicOff,
-  Volume2,
-  VolumeX,
   RotateCcw,
   Navigation,
   Compass,
@@ -50,8 +46,6 @@ interface ChatMessagesViewProps {
   isLoading: boolean;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
   executeFunctionCall: (fc: AgentFunctionCall, messageId: string) => void;
-  handleSpeakMessage: (msgId: string, text: string) => void;
-  speakingMessageId: string | null;
 }
 
 function ChatMessagesView({
@@ -59,8 +53,6 @@ function ChatMessagesView({
   isLoading,
   messagesEndRef,
   executeFunctionCall,
-  handleSpeakMessage,
-  speakingMessageId,
 }: ChatMessagesViewProps) {
   return (
     <>
@@ -158,31 +150,12 @@ function ChatMessagesView({
                   </div>
                 )}
 
-                {/* Footer bar with timestamp & Read aloud */}
+                {/* Message timestamp */}
                 {!isUser && (
-                  <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400">
+                  <div className="flex items-center pt-1 text-[10px] text-slate-400">
                     <span>
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSpeakMessage(msg.id, msg.content)}
-                      className="p-1 rounded hover:bg-slate-700/60 text-slate-400 hover:text-white transition flex items-center gap-1"
-                      title={speakingMessageId === msg.id ? 'Detener voz' : 'Escuchar respuesta'}
-                    >
-                      {speakingMessageId === msg.id ? (
-                        <>
-                          <VolumeX className="w-3 h-3 text-amber-400 animate-pulse" />
-                          <span className="text-amber-400">Pausar</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="w-3 h-3 text-slate-400" />
-                          <span>Escuchar</span>
-                        </>
-                      )}
-                    </button>
                   </div>
                 )}
               </div>
@@ -208,8 +181,6 @@ interface ChatComposerProps {
   inputText: string;
   setInputText: React.Dispatch<React.SetStateAction<string>>;
   isLoading: boolean;
-  isRecording: boolean;
-  toggleRecording: () => void;
   handleSendMessage: (text?: string) => Promise<void>;
 }
 
@@ -217,13 +188,11 @@ function ChatComposer({
   inputText,
   setInputText,
   isLoading,
-  isRecording,
-  toggleRecording,
   handleSendMessage,
 }: ChatComposerProps) {
   return (
     <>
-      {/* Input Form with Text & Voice */}
+      {/* Text chat input */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -231,25 +200,11 @@ function ChatComposer({
         }}
         className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-700 focus-within:border-indigo-500 transition"
       >
-        {/* Voice dictation button */}
-        <button
-          type="button"
-          onClick={toggleRecording}
-          className={`p-2 rounded-lg transition shrink-0 ${
-            isRecording
-              ? 'bg-rose-600 text-white animate-pulse ring-2 ring-rose-400/50'
-              : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'
-          }`}
-          title={isRecording ? 'Detener dictado por voz' : 'Hablar por micrófono'}
-        >
-          {isRecording ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-        </button>
-
         <input
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          placeholder={isRecording ? 'Escuchando tu voz...' : 'Pregunta qué micro tomar, cómo ir, o activa una alarma...'}
+          placeholder="Escribe qué micro tomar, cómo ir, o activa una alarma..."
           className="flex-1 bg-transparent border-0 px-2 py-1 text-xs text-slate-100 placeholder-slate-400 focus:outline-none min-w-0"
         />
 
@@ -291,13 +246,8 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   ]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [autoSpeak, setAutoSpeak] = useState(false);
-  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const recognitionRef = useRef<any>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -306,79 +256,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   useEffect(() => {
     scrollToBottom();
   }, [messages, isLoading]);
-
-  // Clean up audio and voice on unmount
-  useEffect(() => {
-    return () => {
-      stopSpeaking();
-      if (recognitionRef.current) {
-        recognitionRef.current.abort();
-      }
-    };
-  }, []);
-
-  // Web Speech API Voice Recognition
-  const toggleRecording = () => {
-    if (isRecording) {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
-      setIsRecording(false);
-      return;
-    }
-
-    const SpeechRecognition =
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      alert('Tu navegador no soporta reconocimiento de voz nativo. Por favor escribe tu mensaje.');
-      return;
-    }
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'es-BO';
-      recognition.interimResults = false;
-      recognition.continuous = false;
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        if (transcript) {
-          setInputText((prev) => (prev ? `${prev} ${transcript}` : transcript));
-        }
-      };
-
-      recognition.onerror = () => {
-        setIsRecording(false);
-      };
-
-      recognition.onend = () => {
-        setIsRecording(false);
-      };
-
-      recognition.start();
-      recognitionRef.current = recognition;
-      setIsRecording(true);
-    } catch (e) {
-      console.warn('Speech recognition start failed:', e);
-      setIsRecording(false);
-    }
-  };
-
-  const handleSpeakMessage = (msgId: string, text: string) => {
-    if (speakingMessageId === msgId) {
-      stopSpeaking();
-      setSpeakingMessageId(null);
-      return;
-    }
-
-    setSpeakingMessageId(msgId);
-    speakText(text, () => {
-      setSpeakingMessageId(null);
-    });
-  };
 
   // Dispatch function call to parent map actions
   const executeFunctionCall = (fc: AgentFunctionCall, messageId: string) => {
@@ -411,8 +288,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
     if (!text || isLoading) return;
 
     setInputText('');
-    stopSpeaking();
-    setSpeakingMessageId(null);
 
     const userMessageId = `user-${Date.now()}`;
     const userMessage: AgentChatMessage = {
@@ -427,7 +302,7 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
     setIsLoading(true);
 
     try {
-      const response = await sendAgentMessage(text, updatedHistory);
+      const response = await sendAgentMessage(text, updatedHistory, pois);
 
       const botMessageId = `bot-${Date.now()}`;
       const botMessage: AgentChatMessage = {
@@ -448,13 +323,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
         });
       }
 
-      // Voice readout if autoSpeak is enabled
-      if (autoSpeak && response.reply) {
-        setSpeakingMessageId(botMessageId);
-        speakText(response.reply, () => {
-          setSpeakingMessageId(null);
-        });
-      }
     } catch (err: unknown) {
       console.error('Agent chat error:', err);
       const errorMessage: AgentChatMessage = {
@@ -471,8 +339,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   };
 
   const handleClearHistory = () => {
-    stopSpeaking();
-    setSpeakingMessageId(null);
     setMessages([
       {
         id: 'welcome-reset',
@@ -498,21 +364,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
         </div>
 
         <div className="flex items-center gap-1">
-          {/* Toggle Auto Speak Voice */}
-          <button
-            type="button"
-            onClick={() => setAutoSpeak(!autoSpeak)}
-            className={`p-1.5 rounded-lg border transition ${
-              autoSpeak
-                ? 'bg-indigo-600/30 text-indigo-300 border-indigo-500/60'
-                : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
-            }`}
-            title={autoSpeak ? 'Lectura por voz activada' : 'Lectura por voz desactivada'}
-          >
-            {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          </button>
-
-          {/* Reset History */}
           <button
             type="button"
             onClick={handleClearHistory}
@@ -529,8 +380,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
         isLoading={isLoading}
         messagesEndRef={messagesEndRef}
         executeFunctionCall={executeFunctionCall}
-        handleSpeakMessage={handleSpeakMessage}
-        speakingMessageId={speakingMessageId}
       />
 
       {/* Quick Suggestion Pills */}
@@ -553,8 +402,6 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
         inputText={inputText}
         setInputText={setInputText}
         isLoading={isLoading}
-        isRecording={isRecording}
-        toggleRecording={toggleRecording}
         handleSendMessage={handleSendMessage}
       />
     </div>

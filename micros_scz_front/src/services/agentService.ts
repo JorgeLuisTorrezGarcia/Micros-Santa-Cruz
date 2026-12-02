@@ -1,82 +1,63 @@
-import { AgentChatMessage, AgentFunctionCall } from '../types.ts';
-import { apiRequest } from './apiClient.ts';
+import type { AgentChatMessage, AgentFunctionCall, POIItem } from '../types.ts';
+import { ApiClientError, apiRequest } from './apiClient.ts';
+import { parseAgentMessageLocally } from './agentFallback.ts';
 
 export interface AgentChatResponse {
   reply: string;
   functionCalls: AgentFunctionCall[];
+  fallback?: boolean;
   error?: string;
 }
 
 /**
- * Sends a message with conversation history to the decoupled backend Gemini agent.
+ * Sends a message to the backend agent and uses the local parser when it is unavailable.
  */
 export async function sendAgentMessage(
   message: string,
-  history: AgentChatMessage[]
+  history: AgentChatMessage[],
+  places: POIItem[]
 ): Promise<AgentChatResponse> {
   const formattedHistory = history.map((item) => ({
     role: item.role,
     content: item.content,
   }));
 
-  return apiRequest<AgentChatResponse>('/api/agent/chat', {
-    method: 'POST',
-    body: JSON.stringify({
-      message,
-      history: formattedHistory,
-    }),
-  });
-}
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-/**
- * Reads text aloud using browser SpeechSynthesis API.
- */
-export function speakText(text: string, onEnd?: () => void): () => void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return () => {};
-  }
+  try {
+    const response = await apiRequest<AgentChatResponse>('/api/agent/chat', {
+      method: 'POST',
+      signal: controller.signal,
+      body: JSON.stringify({
+        message,
+        history: formattedHistory,
+      }),
+    });
 
-  window.speechSynthesis.cancel();
+    if (
+      response.fallback ||
+      typeof response.reply !== 'string' ||
+      !Array.isArray(response.functionCalls) ||
+      (!response.reply.trim() && response.functionCalls.length === 0)
+    ) {
+      return parseAgentMessageLocally(message, places);
+    }
 
-  const cleanText = text
-    .replace(/[*_#`~[\]]/g, '')
-    .replace(/https?:\/\/\S+/g, '')
-    .trim();
+    return response;
+  } catch (error: unknown) {
+    if (
+      error instanceof ApiClientError &&
+      (error.offlineFallback ||
+        error.status === 404 ||
+        error.status === 429 ||
+        error.status >= 500)
+    ) {
+      return parseAgentMessageLocally(message, places);
+    }
 
-  if (!cleanText) return () => {};
-
-  const utterance = new SpeechSynthesisUtterance(cleanText);
-  utterance.lang = 'es-BO';
-  utterance.rate = 1.05;
-  utterance.pitch = 1.0;
-
-  const voices = window.speechSynthesis.getVoices();
-  const spanishVoice =
-    voices.find((v) => v.lang.startsWith('es-BO')) ||
-    voices.find((v) => v.lang.startsWith('es')) ||
-    null;
-
-  if (spanishVoice) {
-    utterance.voice = spanishVoice;
-  }
-
-  if (onEnd) {
-    utterance.onend = onEnd;
-    utterance.onerror = onEnd;
-  }
-
-  window.speechSynthesis.speak(utterance);
-
-  return () => {
-    window.speechSynthesis.cancel();
-  };
-}
-
-/**
- * Stop any active speech synthesis.
- */
-export function stopSpeaking(): void {
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
