@@ -24,6 +24,16 @@ const BUS_SPEED_M_MIN = 260; // ~15.6 km/h (Santa Cruz urban traffic)
 const BUS_INITIAL_WAIT_MIN = 3.5;
 const TRANSFER_WAIT_MIN = 5.5;
 
+export function rankTripOptionsByDuration(trips: TripOption[]): TripOption[] {
+  return [...trips].sort(
+    (first, second) =>
+      first.totalTimeMinutes - second.totalTimeMinutes ||
+      first.totalWalkMeters - second.totalWalkMeters ||
+      first.legs.length - second.legs.length ||
+      first.id.localeCompare(second.id)
+  );
+}
+
 function findClosestPointOnRoutePortion(
   route: RouteItem,
   minDistAlong: number,
@@ -570,28 +580,10 @@ export function calculateTrips(options: RoutePlanningOptions): TripOption[] {
     }
   }
 
-  // 4. Scoring strictly prioritizing MINIMAL WALKING DISTANCE ("para no me permita caminar mucho")
-  // Heavy penalty for walking meters: 100m walk is penalised equivalent to ~4.5 minutes
+  // Rank by estimated total travel time; use walking and transfers only as tie-breakers.
   const seenCombos = new Set<string>();
 
-  const ranked = results
-    .sort((a, b) => {
-      // Prioritize minimal walk distance as requested
-      const walkScoreA = (a.totalWalkMeters * 3.5) / WALK_SPEED_M_MIN;
-      const walkScoreB = (b.totalWalkMeters * 3.5) / WALK_SPEED_M_MIN;
-
-      // Transfer penalty so direct routes are preferred unless transfer saves huge walking
-      const transferPenaltyA = a.type === 'transfer' ? 9 : 0;
-      const transferPenaltyB = b.type === 'transfer' ? 9 : 0;
-
-      const rideTimeA = a.totalRideMeters / BUS_SPEED_M_MIN;
-      const rideTimeB = b.totalRideMeters / BUS_SPEED_M_MIN;
-
-      const totalScoreA = walkScoreA + rideTimeA + transferPenaltyA;
-      const totalScoreB = walkScoreB + rideTimeB + transferPenaltyB;
-
-      return totalScoreA - totalScoreB;
-    })
+  const ranked = rankTripOptionsByDuration(results)
     .filter((trip) => {
       const key = trip.legs.map((l) => `${l.routeLabel}_S${l.direction}`).join('>');
       if (!key) return true; // walk only

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { StreetIndex, parseStreetGeoJson } from './street-index.ts';
-import { calculateTrips } from './routing.ts';
+import { calculateTrips, rankTripOptionsByDuration } from './routing.ts';
 import { SpatialRouteIndex } from './spatial-index.ts';
-import type { RouteItem } from '../types.ts';
+import type { RouteItem, TripOption } from '../types.ts';
 import { haversineDistance } from './geo.ts';
 
 test('parseStreetGeoJson loads official Santa Cruz streets geojson', () => {
@@ -57,7 +57,7 @@ test('StreetIndex findWalkingPath traces street network coordinates', () => {
   assert.equal(last[1], to[1]);
 });
 
-test('calculateTrips strictly prioritizes routes with minimal walking distance', () => {
+test('calculateTrips returns route options ordered by estimated duration', () => {
   // Create 2 competing bus lines:
   // Route A (passes 50m from origin and 50m from destination)
   // Route B (passes 400m from origin and 400m from destination, but faster bus ride)
@@ -102,10 +102,57 @@ test('calculateTrips strictly prioritizes routes with minimal walking distance',
   });
 
   assert.ok(trips.length >= 2, 'Should find both route options');
-  // The first ranked trip MUST be the one with minimal walking distance!
-  assert.equal(trips[0].legs[0].routeLabel, 'Línea Baja Caminata');
-  assert.ok(trips[0].totalWalkMeters < trips[1].totalWalkMeters, 'First option must have less walk meters');
+  assert.deepEqual(
+    trips.map((trip) => trip.totalTimeMinutes),
+    [...trips.map((trip) => trip.totalTimeMinutes)].sort((a, b) => a - b)
+  );
   assert.ok(trips[0].walkSegments[0].pathCoordinates !== undefined, 'Walk segment should contain pathCoordinates');
+});
+
+test('fastest trip ranks first, with walking and transfers as tie-breakers', () => {
+  const trip = (
+    id: string,
+    totalTimeMinutes: number,
+    totalWalkMeters: number,
+    legCount: number
+  ): TripOption => ({
+    id,
+    type: legCount > 1 ? 'transfer' : 'direct',
+    summary: id,
+    totalTimeMinutes,
+    totalWalkMeters,
+    totalRideMeters: 1000,
+    legs: Array.from({ length: legCount }, (_, index) => ({
+      routeId: `${id}-${index}`,
+      routeLabel: `Línea ${index + 1}`,
+      direction: 1,
+      color: '#10b981',
+      boardPoint: [-63.18, -17.78],
+      alightPoint: [-63.17, -17.77],
+      boardDistAlongMeters: 0,
+      alightDistAlongMeters: 1000,
+      rideDistanceMeters: 1000,
+      estimatedRideMinutes: 5,
+      pathCoordinates: [],
+    })),
+    walkSegments: [],
+    steps: [],
+  });
+
+  const fastest = trip('fastest', 18, 900, 2);
+  const lowWalk = trip('low-walk', 23, 50, 2);
+  const tiedDirect = trip('tied-direct', 23, 100, 1);
+  const tiedTransfer = trip('tied-transfer', 23, 100, 2);
+
+  assert.deepEqual(
+    rankTripOptionsByDuration([
+      lowWalk,
+      tiedTransfer,
+      tiedDirect,
+      fastest,
+    ]).map(({ id }) => id),
+    ['fastest', 'low-walk', 'tied-direct', 'tied-transfer']
+  );
 });
 
 test('StreetIndex enforces 60m proximity, straight-line fallback, and partial street continuation without detours', () => {

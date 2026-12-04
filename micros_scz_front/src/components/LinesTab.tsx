@@ -10,6 +10,7 @@ import {
   MessageSquarePlus,
 } from 'lucide-react';
 import { formatDistance } from '../utils/geo.ts';
+import { sortRoutesByLineNumber } from '../utils/route-order.ts';
 
 interface LinesTabProps {
   routes: RouteItem[];
@@ -50,13 +51,15 @@ export const LinesTab: React.FC<LinesTabProps> = ({
 
   const filteredRoutes = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return routes;
-    return routes.filter(
-      (r) =>
-        r.label.toLowerCase().includes(q) ||
-        r.directionLabel.toLowerCase().includes(q) ||
-        r.id.toLowerCase().includes(q)
-    );
+    const filtered = q
+      ? routes.filter(
+          (r) =>
+            r.label.toLowerCase().includes(q) ||
+            r.directionLabel.toLowerCase().includes(q) ||
+            r.id.toLowerCase().includes(q)
+        )
+      : routes;
+    return sortRoutesByLineNumber(filtered);
   }, [routes, searchQuery]);
 
   return (

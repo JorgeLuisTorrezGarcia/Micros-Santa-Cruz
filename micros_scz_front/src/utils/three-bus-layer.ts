@@ -54,7 +54,6 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
   private busGroup = new THREE.Group();
   private pedestrianGroup = new THREE.Group();
   private pedestrianFallbackGroup = new THREE.Group();
-  private pedestrianModelRoot: THREE.Group | null = null;
   private pedestrianAnimationRoot: THREE.Object3D | null = null;
   private pedestrianMixer: THREE.AnimationMixer | null = null;
   private readonly modelMatrix = new THREE.Matrix4();
@@ -207,9 +206,16 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
   }
 
   private loadPedestrianModel(): Promise<void> {
-    const modelUrl = `${import.meta.env.BASE_URL}assets/modelo_caminando.glb`;
-    return import('three/addons/loaders/GLTFLoader.js')
-      .then(({ GLTFLoader }) => new GLTFLoader().loadAsync(modelUrl))
+    const modelUrl = `${import.meta.env.BASE_URL}assets/simu-compressed.glb`;
+    return Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/loaders/DRACOLoader.js'),
+    ])
+      .then(([{ GLTFLoader }, { DRACOLoader }]) => {
+        const dracoLoader = new DRACOLoader();
+        const gltfLoader = new GLTFLoader().setDRACOLoader(dracoLoader);
+        return gltfLoader.loadAsync(modelUrl).finally(() => dracoLoader.dispose());
+      })
       .then((gltf) => {
         if (this.isDisposed) {
           disposeObjectResources(gltf.scene);
@@ -217,22 +223,19 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
         }
 
         const walkingClip = gltf.animations.find(
-          (clip) => clip.name.toLowerCase() === 'walking'
+          (clip) => clip.name.trim().toLowerCase() === 'walking'
         );
-        if (!walkingClip) {
-          disposeObjectResources(gltf.scene);
-          throw new Error('El modelo de caminata no contiene una animación Walking.');
-        }
 
         gltf.scene.updateMatrixWorld(true);
         const bounds = new THREE.Box3().setFromObject(gltf.scene);
         const size = bounds.getSize(new THREE.Vector3());
         if (size.y <= 0) {
           disposeObjectResources(gltf.scene);
-          throw new Error('El modelo de caminata no tiene una altura válida.');
+          throw new Error('El modelo del avatar no tiene una altura válida.');
         }
 
-        gltf.scene.position.set(-bounds.getCenter(new THREE.Vector3()).x, -bounds.min.y, -bounds.getCenter(new THREE.Vector3()).z);
+        const center = bounds.getCenter(new THREE.Vector3());
+        gltf.scene.position.set(-center.x, -bounds.min.y, -center.z);
         gltf.scene.rotation.y = Math.PI;
 
         const modelRoot = new THREE.Group();
@@ -240,13 +243,14 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
         modelRoot.scale.setScalar(WALKER_MODEL_HEIGHT / size.y);
         modelRoot.add(gltf.scene);
 
-        const mixer = new THREE.AnimationMixer(gltf.scene);
-        mixer.clipAction(walkingClip).setLoop(THREE.LoopRepeat, Infinity).play();
-        mixer.setTime(Math.max(0, this.currentElapsedSeconds));
+        if (walkingClip) {
+          const mixer = new THREE.AnimationMixer(gltf.scene);
+          mixer.clipAction(walkingClip).setLoop(THREE.LoopRepeat, Infinity).play();
+          mixer.setTime(Math.max(0, this.currentElapsedSeconds));
+          this.pedestrianAnimationRoot = gltf.scene;
+          this.pedestrianMixer = mixer;
+        }
 
-        this.pedestrianAnimationRoot = gltf.scene;
-        this.pedestrianModelRoot = modelRoot;
-        this.pedestrianMixer = mixer;
         this.pedestrianGroup.add(modelRoot);
         this.pedestrianFallbackGroup.visible = false;
         this.map?.triggerRepaint();
@@ -254,7 +258,7 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
       .catch((error: unknown) => {
         if (!this.isDisposed) {
           console.warn(
-            'No se pudo cargar el modelo de caminata; se usará el avatar de respaldo.',
+            'No se pudo cargar el modelo 3D del avatar; se usará el avatar de respaldo.',
             error
           );
         }
@@ -862,7 +866,6 @@ export class ThreeBusLayer implements maplibregl.CustomLayerInterface {
     }
     this.pedestrianMixer = null;
     this.pedestrianAnimationRoot = null;
-    this.pedestrianModelRoot = null;
     if (this.renderer) {
       this.renderer.dispose();
       this.renderer = null;
