@@ -355,24 +355,8 @@ export const NavigationAnimationModal: React.FC<NavigationAnimationModalProps> =
   }, [trip]);
 
   // Current sample based on progress
-  const currentSample = useMemo<AnimationSample>(() => {
-    if (!trajectory) {
-      return {
-        coords: [-63.18, -17.78],
-        bearing: 0,
-        cameraBearing: 0,
-        cameraPitch: 55,
-        cameraZoom: 16.5,
-        phase: 'walk_start',
-        lineLabel: 'Santa Cruz',
-        lineColor: '#10b981',
-        isBus: false,
-        instruction: 'Preparando ruta',
-        progressFraction: 0,
-        elapsedSeconds: 0,
-        totalDurationSeconds: 14,
-      };
-    }
+  const currentSample = useMemo<AnimationSample | null>(() => {
+    if (!trajectory?.isValid) return null;
     return trajectory.sampleAtProgress(progress, cameraChoreography);
   }, [trajectory, progress, cameraChoreography]);
 
@@ -447,7 +431,7 @@ export const NavigationAnimationModal: React.FC<NavigationAnimationModalProps> =
   // Export video
   const handleExportVideo = async () => {
     const canvasHandle = canvasHandleRef.current;
-    if (!canvasHandle || !trajectory) return;
+    if (!canvasHandle || !trajectory?.isValid) return;
 
     setIsPlaying(false);
     setIsRecording(true);
@@ -511,6 +495,33 @@ export const NavigationAnimationModal: React.FC<NavigationAnimationModalProps> =
   };
 
   if (!isOpen || !trip) return null;
+
+  if (!trajectory?.isValid || !currentSample) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="animation-route-error-title"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+      >
+        <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-center shadow-2xl">
+          <h2 id="animation-route-error-title" className="text-lg font-bold text-slate-100">
+            No pudimos preparar la animación
+          </h2>
+          <p className="mt-2 text-sm text-slate-300">
+            No encontramos un recorrido completo para animar. Elige otra ruta o vuelve a intentarlo.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+          >
+            Volver
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const currentSeconds = Math.round(progress * (trajectory?.totalDurationSeconds || 14));
   const totalSeconds = trajectory?.totalDurationSeconds || 14;

@@ -229,7 +229,7 @@ function initializeNavigationMap(
             properties: {
               role: 'origin',
               letter: 'A',
-              title: 'PUNTO A · INICIO',
+              title: 'A',
               color: '#10b981',
               ringColor: '#34d399',
             },
@@ -240,7 +240,7 @@ function initializeNavigationMap(
             properties: {
               role: 'dest',
               letter: 'B',
-              title: 'PUNTO B · DESTINO',
+              title: 'B',
               color: '#ef4444',
               ringColor: '#f87171',
             },
@@ -529,7 +529,9 @@ export const NavigationMapCanvas = forwardRef<
       }
 
       synchronizeMapToSample(map, layer, sampler(fraction));
-      await waitForIdle(map);
+      if (!(await waitForIdle(map))) {
+        throw new Error('El mapa no pudo actualizar una imagen a tiempo.');
+      }
     };
 
     useImperativeHandle(

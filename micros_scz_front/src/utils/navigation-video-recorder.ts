@@ -36,6 +36,33 @@ export interface VideoDimensions {
   height: number;
 }
 
+export function getVideoFrameCount(durationSeconds: number, fps: number): number {
+  const frameCount = durationSeconds * fps;
+  if (
+    !Number.isFinite(durationSeconds) ||
+    durationSeconds <= 0 ||
+    !Number.isFinite(fps) ||
+    fps <= 0 ||
+    !Number.isFinite(frameCount)
+  ) {
+    throw new RangeError('Video duration and frame rate must be positive finite numbers.');
+  }
+  return Math.max(2, Math.round(frameCount));
+}
+
+export function getVideoFrameProgress(frameIndex: number, frameCount: number): number {
+  if (
+    !Number.isInteger(frameIndex) ||
+    !Number.isInteger(frameCount) ||
+    frameCount < 2 ||
+    frameIndex < 0 ||
+    frameIndex >= frameCount
+  ) {
+    throw new RangeError('Video frame index is outside the export timeline.');
+  }
+  return frameIndex / (frameCount - 1);
+}
+
 export function getVideoDimensions(
   quality: '1080p' | '720p',
   aspectRatio: '9:16' | '16:9'
@@ -223,7 +250,7 @@ async function checkWebCodecsH264Support(width: number, height: number): Promise
  */
 async function recordWithWebCodecs(
   compositeCanvas: HTMLCanvasElement,
-  totalFrames: number,
+  frameCount: number,
   fps: number,
   bitrate: number,
   onProgress?: RecordProgressCallback,
@@ -260,10 +287,10 @@ async function recordWithWebCodecs(
 
   const frameDurationMicros = Math.round(1_000_000 / fps);
 
-  for (let f = 0; f <= totalFrames; f++) {
+  for (let f = 0; f < frameCount; f++) {
     if (encoderError) throw encoderError;
 
-    const fraction = f / totalFrames;
+    const fraction = getVideoFrameProgress(f, frameCount);
     if (onFrameStep) {
       await onFrameStep(fraction);
     }
@@ -293,8 +320,8 @@ async function recordWithWebCodecs(
     videoFrame.close();
 
     if (onProgress && f % 3 === 0) {
-      const pct = Math.round((f / totalFrames) * 98);
-      onProgress(f, totalFrames, pct);
+      const pct = Math.round((f / (frameCount - 1)) * 98);
+      onProgress(f, frameCount, pct);
     }
 
     // Small yield to keep UI responsive
@@ -305,7 +332,7 @@ async function recordWithWebCodecs(
   muxer.finalize();
 
   if (onProgress) {
-    onProgress(totalFrames, totalFrames, 100);
+    onProgress(frameCount, frameCount, 100);
   }
 
   return new Blob([target.buffer], { type: 'video/mp4' });
@@ -316,7 +343,7 @@ async function recordWithWebCodecs(
  */
 async function recordWithMediaRecorder(
   compositeCanvas: HTMLCanvasElement,
-  totalFrames: number,
+  frameCount: number,
   fps: number,
   bitrate: number,
   onProgress?: RecordProgressCallback,
@@ -357,8 +384,8 @@ async function recordWithMediaRecorder(
   recorder.start();
   const frameIntervalMs = Math.round(1000 / fps);
 
-  for (let f = 0; f <= totalFrames; f++) {
-    const fraction = f / totalFrames;
+  for (let f = 0; f < frameCount; f++) {
+    const fraction = getVideoFrameProgress(f, frameCount);
     if (onFrameStep) {
       await onFrameStep(fraction);
     }
@@ -367,18 +394,17 @@ async function recordWithMediaRecorder(
     }
 
     if (onProgress && f % 3 === 0) {
-      const pct = Math.round((f / totalFrames) * 98);
-      onProgress(f, totalFrames, pct);
+      const pct = Math.round((f / (frameCount - 1)) * 98);
+      onProgress(f, frameCount, pct);
     }
 
     await new Promise((r) => setTimeout(r, frameIntervalMs));
   }
 
   if (onProgress) {
-    onProgress(totalFrames, totalFrames, 100);
+    onProgress(frameCount, frameCount, 100);
   }
 
-  await new Promise((r) => setTimeout(r, 200));
   recorder.stop();
 
   return await recordingPromise;
@@ -411,7 +437,7 @@ export async function recordNavigationCanvasVideo(
   );
 
   const bitrate = quality === '1080p' ? 9_000_000 : 5_000_000;
-  const totalFrames = Math.round(durationSeconds * fps);
+  const frameCount = getVideoFrameCount(durationSeconds, fps);
 
   // Setup composite canvas
   const compositeCanvas = document.createElement('canvas');
@@ -438,7 +464,7 @@ export async function recordNavigationCanvasVideo(
     try {
       const mp4Blob = await recordWithWebCodecs(
         compositeCanvas,
-        totalFrames,
+        frameCount,
         fps,
         bitrate,
         onProgress,
@@ -461,7 +487,7 @@ export async function recordNavigationCanvasVideo(
   // Fallback to MediaRecorder
   const result = await recordWithMediaRecorder(
     compositeCanvas,
-    totalFrames,
+    frameCount,
     fps,
     bitrate,
     onProgress,
