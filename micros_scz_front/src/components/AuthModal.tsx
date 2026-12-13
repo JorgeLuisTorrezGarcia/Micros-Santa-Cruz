@@ -175,6 +175,29 @@ function AuthLoginSection({
           {errorMsg}
         </p>
       )}
+
+      <p className="text-[11px] leading-relaxed text-slate-400 text-center">
+        Al iniciar sesión, Google comparte con SIMU tu nombre, correo, foto de
+        perfil. La ubicación solo se usa si activas una función que la necesita.
+        {' '}
+        <a
+          href="/politica-de-privacidad.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+        >
+          Política de Privacidad
+        </a>
+        {' · '}
+        <a
+          href="/condiciones-del-servicio.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
+        >
+          Condiciones del Servicio
+        </a>
+      </p>
     </>
   );
 }

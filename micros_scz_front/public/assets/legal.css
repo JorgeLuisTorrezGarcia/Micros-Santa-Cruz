@@ -1,0 +1,141 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #172033;
+  background: #f3f6f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  line-height: 1.65;
+}
+
+a {
+  color: #047857;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: #065f46;
+}
+
+.legal-header {
+  padding: 18px 24px;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+.legal-header-inner,
+.legal-content,
+.legal-footer-inner {
+  width: min(100% - 32px, 860px);
+  margin: 0 auto;
+}
+
+.legal-brand {
+  color: inherit;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.legal-header p {
+  margin: 4px 0 0;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+}
+
+.legal-content {
+  margin: 36px auto 48px;
+  padding: clamp(22px, 5vw, 48px);
+  border: 1px solid #dce5e1;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgb(15 23 42 / 7%);
+}
+
+h1,
+h2,
+h3 {
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: clamp(1.9rem, 5vw, 2.5rem);
+}
+
+h2 {
+  margin: 32px 0 10px;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+}
+
+p,
+ul,
+ol {
+  margin: 10px 0;
+}
+
+li + li {
+  margin-top: 6px;
+}
+
+.legal-updated {
+  margin: 0 0 24px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.legal-notice {
+  margin: 22px 0;
+  padding: 14px 16px;
+  border-left: 4px solid #10b981;
+  border-radius: 8px;
+  background: #ecfdf5;
+}
+
+.legal-footer {
+  padding: 22px 16px;
+  border-top: 1px solid #dce5e1;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+.legal-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.legal-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+@media (max-width: 540px) {
+  .legal-header {
+    padding: 16px;
+  }
+
+  .legal-content {
+    margin: 16px auto 28px;
+    border-radius: 12px;
+  }
+}
