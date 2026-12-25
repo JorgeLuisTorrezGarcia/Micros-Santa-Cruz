@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Navigation,
   Trash2,
-  HelpCircle,
   Layers,
   BellRing,
   Check,
@@ -13,24 +12,24 @@ interface FloatingActionsProps {
   onToggleLiveLocation: () => void;
   isLiveLocationActive: boolean;
   onClearMap: () => void;
-  onOpenHelp: () => void;
   mapStyle: MapStyleKey;
   onMapStyleChange: (style: MapStyleKey) => void;
   mobileDrawerHeight: 'collapsed' | 'half' | 'full';
   onOpenGeofenceModal: () => void;
   isGeofenceActive: boolean;
+  onOpenCopilot: () => void;
 }
 
 export const FloatingActions: React.FC<FloatingActionsProps> = ({
   onToggleLiveLocation,
   isLiveLocationActive,
   onClearMap,
-  onOpenHelp,
   mapStyle,
   onMapStyleChange,
   mobileDrawerHeight,
   onOpenGeofenceModal,
   isGeofenceActive,
+  onOpenCopilot,
 }) => {
   const [isMapStyleMenuOpen, setIsMapStyleMenuOpen] = React.useState(false);
   const mapStyleButtonPosition =
@@ -149,14 +148,20 @@ export const FloatingActions: React.FC<FloatingActionsProps> = ({
           <Trash2 className="w-5 h-5 text-rose-400 group-hover:scale-110 transition" />
         </button>
 
-        {/* Info / Guide modal */}
         <button
-          onClick={onOpenHelp}
-          className="w-11 h-11 rounded-2xl bg-slate-900/90 text-slate-100 hover:text-white hover:bg-slate-800 shadow-xl border border-white/10 flex items-center justify-center transition group active:scale-95"
-          title="Guía y ayuda sobre los micros de Santa Cruz"
-          aria-label="Ver ayuda y guía"
+          type="button"
+          onClick={onOpenCopilot}
+          className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-white/40 bg-white/15 shadow-xl shadow-emerald-950/40 backdrop-blur-xl transition hover:scale-105 active:scale-95 md:hidden"
+          aria-label="Abrir asistente SIMU"
+          title="Hablar o escribirle a SIMU"
+          data-testid="mobile-copilot-floating-button"
         >
-          <HelpCircle className="w-5 h-5 text-indigo-400 group-hover:scale-110 transition" />
+          <span className="absolute inset-0 rounded-full bg-gradient-to-br from-emerald-300/30 via-transparent to-sky-300/20" />
+          <img
+            src="/assets/simu_navideño.svg"
+            alt=""
+            className="relative h-8 w-8 object-contain drop-shadow-[0_2px_8px_rgba(16,185,129,0.65)]"
+          />
         </button>
       </div>
     </>

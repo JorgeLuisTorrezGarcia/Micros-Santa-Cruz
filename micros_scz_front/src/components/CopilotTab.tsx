@@ -20,7 +20,52 @@ import {
   ArrowRight,
   Bot,
   User,
+  Mic,
+  MicOff,
 } from 'lucide-react';
+import { useCopilotChat } from './CopilotChatContext.tsx';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike extends ArrayLike<SpeechRecognitionAlternativeLike> {
+  isFinal: boolean;
+}
+
+interface SpeechRecognitionEventLike extends Event {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionErrorEventLike extends Event {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  onstart: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+interface SpeechRecognitionConstructorLike {
+  new (): SpeechRecognitionLike;
+}
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructorLike;
+    webkitSpeechRecognition?: SpeechRecognitionConstructorLike;
+  }
+}
 
 interface CopilotTabProps {
   pois: POIItem[];
@@ -181,6 +226,10 @@ interface ChatComposerProps {
   inputText: string;
   setInputText: React.Dispatch<React.SetStateAction<string>>;
   isLoading: boolean;
+  isListening: boolean;
+  speechStatus: string | null;
+  speechError: string | null;
+  onToggleListening: () => void;
   handleSendMessage: (text?: string) => Promise<void>;
 }
 
@@ -188,6 +237,10 @@ function ChatComposer({
   inputText,
   setInputText,
   isLoading,
+  isListening,
+  speechStatus,
+  speechError,
+  onToggleListening,
   handleSendMessage,
 }: ChatComposerProps) {
   return (
@@ -205,8 +258,29 @@ function ChatComposer({
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Escribe qué micro tomar, cómo ir, o activa una alarma..."
+          readOnly={isListening}
           className="flex-1 bg-transparent border-0 px-2 py-1 text-xs text-slate-100 placeholder-slate-400 focus:outline-none min-w-0"
         />
+
+        <button
+          type="button"
+          onClick={onToggleListening}
+          disabled={isLoading}
+          aria-pressed={isListening}
+          aria-label={isListening ? 'Detener dictado por voz' : 'Dictar consulta por voz'}
+          title={isListening ? 'Detener dictado' : 'Dictar consulta por voz'}
+          className={`p-2 rounded-lg transition shrink-0 ${
+            isListening
+              ? 'bg-rose-600 text-white shadow-md shadow-rose-950/40'
+              : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+          } disabled:cursor-not-allowed disabled:opacity-50`}
+        >
+          {isListening ? (
+            <MicOff className="h-4 w-4" />
+          ) : (
+            <Mic className="h-4 w-4" />
+          )}
+        </button>
 
         <button
           type="submit"
@@ -221,11 +295,21 @@ function ChatComposer({
           <Send className="w-4 h-4" />
         </button>
       </form>
+      {(speechStatus || speechError) && (
+        <p
+          role={speechError ? 'alert' : 'status'}
+          className={`px-1 text-[11px] ${
+            speechError ? 'text-rose-300' : 'text-emerald-300'
+          }`}
+        >
+          {speechError || speechStatus}
+        </p>
+      )}
     </>
   );
 }
 
-export const CopilotTab: React.FC<CopilotTabProps> = ({
+export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
   pois,
   routes,
   onExecutePlanRoute,
@@ -234,20 +318,180 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   onExecuteGeofence,
   onExecuteExplorePlaces,
   onNavigateToTab,
+  compact = false,
 }) => {
-  const [messages, setMessages] = useState<AgentChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'model',
-      content:
-        '¡Hola! Soy SIMU scz, tu copiloto de micros en Santa Cruz. Puedo calcular tus rutas de micro, buscar qué líneas pasan cerca, mostrarte recorridos en el mapa o activar tu alarma de bajada por GPS. ¿A dónde te gustaría ir?',
-      timestamp: Date.now(),
-    },
-  ]);
-  const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const {
+    messages,
+    setMessages,
+    inputText,
+    setInputText,
+    isLoading,
+    setIsLoading,
+  } = useCopilotChat();
+  const [isListening, setIsListening] = useState(false);
+  const [speechStatus, setSpeechStatus] = useState<string | null>(null);
+  const [speechError, setSpeechError] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shouldListenRef = useRef(false);
+  const finalTranscriptRef = useRef('');
+  const interimTranscriptRef = useRef('');
+  const baseTextRef = useRef('');
+
+  const stopListening = () => {
+    shouldListenRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+    recognitionRef.current?.stop();
+    recognitionRef.current = null;
+    setIsListening(false);
+    setSpeechStatus(null);
+  };
+
+  const startListening = () => {
+    const Recognition =
+      typeof window !== 'undefined'
+        ? window.SpeechRecognition || window.webkitSpeechRecognition
+        : undefined;
+
+    if (!Recognition) {
+      setSpeechError('Este navegador no admite dictado por voz. Puedes escribir tu consulta.');
+      setSpeechStatus(null);
+      return;
+    }
+    if (!window.isSecureContext) {
+      setSpeechError('Para usar el micrófono, abre SIMU mediante una conexión segura.');
+      setSpeechStatus(null);
+      return;
+    }
+
+    setSpeechError(null);
+    setSpeechStatus('Solicitando permiso para usar el micrófono…');
+    finalTranscriptRef.current = '';
+    interimTranscriptRef.current = '';
+    baseTextRef.current = inputText.trim();
+    shouldListenRef.current = true;
+    setIsListening(true);
+
+    const startRecognition = () => {
+      if (!shouldListenRef.current) return;
+      const recognition = new Recognition();
+      recognitionRef.current = recognition;
+      recognition.lang = 'es-BO';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        setSpeechStatus('Escuchando… Puedes hablar con naturalidad.');
+      };
+      recognition.onresult = (event) => {
+        let interimTranscript = '';
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index];
+          const transcript = result[0]?.transcript?.trim();
+          if (!transcript) continue;
+          if (result.isFinal) {
+            finalTranscriptRef.current = [
+              finalTranscriptRef.current,
+              transcript,
+            ]
+              .filter(Boolean)
+              .join(' ');
+          } else {
+            interimTranscript += `${transcript} `;
+          }
+        }
+        interimTranscriptRef.current = interimTranscript.trim();
+        const recognizedText = [
+          baseTextRef.current,
+          finalTranscriptRef.current,
+          interimTranscriptRef.current,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        setInputText(recognizedText);
+      };
+      recognition.onerror = (event) => {
+        if (event.error === 'no-speech') {
+          setSpeechStatus('No se detectó voz; sigo escuchando. Habla cuando estés listo.');
+          return;
+        }
+
+        shouldListenRef.current = false;
+        if (restartTimerRef.current) {
+          clearTimeout(restartTimerRef.current);
+          restartTimerRef.current = null;
+        }
+        setIsListening(false);
+        setSpeechStatus(null);
+        const errorMessages: Record<string, string> = {
+          'not-allowed': 'No se concedió permiso para usar el micrófono. Puedes escribir tu consulta.',
+          'service-not-allowed': 'El navegador bloqueó el reconocimiento de voz. Puedes escribir tu consulta.',
+          'audio-capture': 'No encontramos un micrófono disponible. Puedes escribir tu consulta.',
+          network: 'No se pudo completar el dictado por voz. Revisa tu conexión o escribe tu consulta.',
+        };
+        setSpeechError(
+          errorMessages[event.error] || 'No pudimos iniciar el dictado. Puedes escribir tu consulta.'
+        );
+      };
+      recognition.onend = () => {
+        recognitionRef.current = null;
+        if (!shouldListenRef.current) {
+          setIsListening(false);
+          setSpeechStatus(null);
+          return;
+        }
+        finalTranscriptRef.current = [
+          finalTranscriptRef.current,
+          interimTranscriptRef.current,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        interimTranscriptRef.current = '';
+        setInputText(
+          [baseTextRef.current, finalTranscriptRef.current]
+            .filter(Boolean)
+            .join(' ')
+        );
+        setSpeechStatus('Sigo escuchando…');
+        restartTimerRef.current = setTimeout(() => {
+          if (!shouldListenRef.current) return;
+          startRecognition();
+        }, 250);
+      };
+      try {
+        recognition.start();
+      } catch {
+        recognitionRef.current = null;
+        shouldListenRef.current = false;
+        setIsListening(false);
+        setSpeechStatus(null);
+        setSpeechError('No pudimos iniciar el micrófono. Inténtalo nuevamente o escribe tu consulta.');
+      }
+    };
+
+    startRecognition();
+  };
+
+  useEffect(
+    () => () => {
+      shouldListenRef.current = false;
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      const recognition = recognitionRef.current;
+      recognitionRef.current = null;
+      if (recognition) {
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.abort();
+      }
+    },
+    []
+  );
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -284,6 +528,7 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   };
 
   const handleSendMessage = async (textToSend?: string) => {
+    if (shouldListenRef.current) stopListening();
     const text = (textToSend || inputText).trim();
     if (!text || isLoading) return;
 
@@ -339,6 +584,8 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
   };
 
   const handleClearHistory = () => {
+    if (shouldListenRef.current) stopListening();
+    setInputText('');
     setMessages([
       {
         id: 'welcome-reset',
@@ -351,29 +598,32 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
 
   return (
     <div className="flex flex-col h-full space-y-2">
-      {/* Copilot Header Controls */}
-      <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
-        <div className="flex items-center gap-2">
-          <div className="p-1 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
-            <Sparkles className="w-3.5 h-3.5" />
+      {!compact && (
+        <div className="flex items-center justify-between p-2 rounded-xl bg-slate-900/80 border border-slate-800 text-xs">
+          <div className="flex items-center gap-2">
+            <div className="p-1 rounded-lg bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">
+              <Sparkles className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-200">SIMU scz</span>
+              <span className="text-[10px] text-slate-400 block leading-none">
+                Copiloto Inteligente de Rutas
+              </span>
+            </div>
           </div>
-          <div>
-            <span className="font-bold text-slate-200">SIMU scz</span>
-            <span className="text-[10px] text-slate-400 block leading-none">Copiloto Inteligente de Rutas</span>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleClearHistory}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white border border-slate-700 transition"
-            title="Reiniciar chat"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleClearHistory}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white border border-slate-700 transition"
+              title="Reiniciar chat"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <ChatMessagesView
         messages={messages}
@@ -402,6 +652,13 @@ export const CopilotTab: React.FC<CopilotTabProps> = ({
         inputText={inputText}
         setInputText={setInputText}
         isLoading={isLoading}
+        isListening={isListening}
+        speechStatus={speechStatus}
+        speechError={speechError}
+        onToggleListening={() => {
+          if (shouldListenRef.current) stopListening();
+          else startListening();
+        }}
         handleSendMessage={handleSendMessage}
       />
     </div>

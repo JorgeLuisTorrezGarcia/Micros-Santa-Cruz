@@ -10,16 +10,6 @@ La aplicación procesa un archivo GeoJSON de forma fluida en el navegador median
 
 ### 1. 🤖 Copiloto Agéntico con IA
 - **Asistente conversacional de tránsito**: responde dudas y solicitudes en lenguaje natural adaptado a la jerga y referencias de Santa Cruz (ej. *"¿Qué micro me lleva de la Gabriel al Ventura Mall?"*, *"Mostrame la 72"* o *"Avísame cuando esté a 2 cuadras del Parque Urbano"*).
-- **Function Calling en tiempo real**: el modelo de IA invoca herramientas de software en backend que interactúan directamente con el mapa:
-  - `planRoute`: calcula la ruta entre origen y destino y dibuja el itinerario.
-  - `searchNearbyMicros`: busca los micros que pasan cerca de un punto o lugar de referencia.
-  - `highlightLine`: aísla e ilumina el recorrido oficial de ida y vuelta de cualquier línea.
-  - `setGeofenceAlarm`: configura automáticamente una alarma geocercada para bajarse del micro.
-  - `explorePlaces`: filtra puntos de interés urbanos por categoría o nombre.
-- **Entrada y salida por voz**:
-  - **Dictado por voz (STT)** usando la Web Speech Recognition API en español.
-  - **Lectura en voz alta (TTS)** para escuchar instrucciones mientras estás en el micro.
-- **Tarjetas de acción interactiva**: botones directos para ejecutar o inspeccionar las acciones generadas por la IA.
 - **Respaldo heurístico de alta disponibilidad**: si el servicio de IA experimenta congestión temporal o falta de clave, un motor de reglas local responde de forma instantánea sin interrumpir al usuario.
 
 ### 2. 🗺️ Mapa Vectorial de Alto Rendimiento

@@ -17,6 +17,7 @@ import { FeedbackModal } from './components/FeedbackModal.tsx';
 import { TransportComplaintModal } from './components/TransportComplaintModal.tsx';
 import { ModerationModal } from './components/ModerationModal.tsx';
 import { AddPlaceModal } from './components/AddPlaceModal.tsx';
+import { CopilotChatProvider } from './components/CopilotChatContext.tsx';
 import {
   Bus,
   MapPin,
@@ -31,6 +32,7 @@ import {
   ShieldCheck,
   MessageSquarePlus,
   Siren,
+  X,
 } from 'lucide-react';
 import { useAppController } from './useAppController.ts';
 import { type MapStyleKey } from './utils/map-styles.ts';
@@ -473,10 +475,9 @@ function AppSidebarRestore({ controller }: AppShellProps) {
         {isSidebarCollapsed && (
           <button
             onClick={() => setIsSidebarCollapsed(false)}
-            className="hidden md:flex absolute top-4 left-3 z-20 items-center gap-1.5 px-3 py-2 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl text-xs font-semibold text-slate-200 hover:text-white transition"
+            className="hidden md:flex absolute top-13 left-3 z-20 items-center gap-1.5 px-3 py-2 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl shadow-xl text-xs font-semibold text-slate-200 hover:text-white transition"
           >
             <ChevronRight className="w-4 h-4 text-emerald-400" />
-            <span>Abrir panel</span>
           </button>
         )}
     </>
@@ -699,7 +700,8 @@ function AppOverlays({
   mapStyle,
   onMapStyleChange,
 }: AppShellProps & MapStyleProps) {
-  const { isLoading, isGeofenceModalOpen, setIsGeofenceModalOpen, alarmConfig, pointB, pointBAddress, pointP, handleActivateGeofence, handleDeactivateGeofence, handleSimulateApproach, isSimulatingApproach, isSoundMuted, handleStopAlarm, handleMuteSound, toastMessage, isHelpOpen, setIsHelpOpen, isAnimationModalOpen, setIsAnimationModalOpen, selectedAnimationTrip, activeTrip, isPickingPlaceCoords, setIsPickingPlaceCoords, isPickingComplaintCoords, isTransportComplaintModalOpen, setIsTransportComplaintModalOpen, transportComplaintCoords, transportComplaintLocationAccuracy, transportComplaintResetToken, handleStartPickComplaintCoords, handleCancelPickComplaintCoords, handleSetTransportComplaintLocation, setIsAddPlaceModalOpen, isAuthModalOpen, setIsAuthModalOpen, user, setUser, dbConfigured, refreshCommunityData, showToast, handleSignOut, setIsModerationOpen, isAddPlaceModalOpen, allCategories, pickedPlaceCoords, isFeedbackModalOpen, setIsFeedbackModalOpen, feedbackDefaultTarget, isModerationOpen, handleOpenFeedback, handleOpenNavigationAnimation, handleOpenGeofenceForTarget, handleToggleLiveLocation, isLiveLocationActive, handleClearMap, mobileDrawerHeight, routes } = controller;
+  const { isLoading, isGeofenceModalOpen, setIsGeofenceModalOpen, alarmConfig, pointB, pointBAddress, pointP, handleActivateGeofence, handleDeactivateGeofence, handleSimulateApproach, isSimulatingApproach, isSoundMuted, handleStopAlarm, handleMuteSound, toastMessage, isHelpOpen, setIsHelpOpen, isAnimationModalOpen, setIsAnimationModalOpen, selectedAnimationTrip, activeTrip, isPickingPlaceCoords, setIsPickingPlaceCoords, isPickingComplaintCoords, isTransportComplaintModalOpen, setIsTransportComplaintModalOpen, transportComplaintCoords, transportComplaintLocationAccuracy, transportComplaintResetToken, handleStartPickComplaintCoords, handleCancelPickComplaintCoords, handleSetTransportComplaintLocation, setIsAddPlaceModalOpen, isAuthModalOpen, setIsAuthModalOpen, user, setUser, dbConfigured, refreshCommunityData, showToast, handleSignOut, setIsModerationOpen, isAddPlaceModalOpen, allCategories, pickedPlaceCoords, isFeedbackModalOpen, setIsFeedbackModalOpen, feedbackDefaultTarget, isModerationOpen, handleOpenFeedback, handleOpenNavigationAnimation, handleOpenGeofenceForTarget, handleToggleLiveLocation, isLiveLocationActive, handleClearMap, mobileDrawerHeight, routes, setActiveTab, setMobileDrawerHeight, handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine, handleExecuteGeofence, handleExecuteExplorePlaces } = controller;
+  const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const complaintLineOptions = Array.from(
     new Map(
       routes.map((route) => [
@@ -715,13 +717,74 @@ function AppOverlays({
           onToggleLiveLocation={handleToggleLiveLocation}
           isLiveLocationActive={isLiveLocationActive}
           onClearMap={handleClearMap}
-          onOpenHelp={() => setIsHelpOpen(true)}
           mapStyle={mapStyle}
           onMapStyleChange={onMapStyleChange}
           mobileDrawerHeight={mobileDrawerHeight}
           onOpenGeofenceModal={() => setIsGeofenceModalOpen(true)}
           isGeofenceActive={alarmConfig.isActive}
+          onOpenCopilot={() => {
+            setMobileDrawerHeight('collapsed');
+            setIsCopilotModalOpen(true);
+          }}
         />
+
+        {isCopilotModalOpen && (
+          <div
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] backdrop-blur-md md:hidden sm:items-center sm:p-4"
+            onClick={() => setIsCopilotModalOpen(false)}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mobile-copilot-title"
+              className="flex h-[min(82dvh,720px)] max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-white/20 bg-slate-900/65 text-slate-100 shadow-2xl shadow-black/50 backdrop-blur-2xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <header className="flex flex-none items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/assets/simu_navideño.svg"
+                    alt=""
+                    className="h-10 w-10 rounded-xl border border-white/15 bg-white/10 p-1"
+                  />
+                  <div>
+                    <h2 id="mobile-copilot-title" className="text-sm font-bold">
+                      Habla con SIMU
+                    </h2>
+                    <p className="text-[11px] text-slate-300">
+                      Escribe o dicta tu consulta
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCopilotModalOpen(false)}
+                  className="rounded-xl border border-white/10 bg-white/10 p-2 text-slate-200 transition hover:bg-white/15"
+                  aria-label="Cerrar asistente"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </header>
+              <div className="min-h-0 flex-1 p-3">
+                <CopilotTab
+                  pois={controller.pois}
+                  routes={routes}
+                  onExecutePlanRoute={handleExecutePlanRoute}
+                  onExecuteNearby={handleExecuteNearby}
+                  onExecuteHighlightLine={handleExecuteHighlightLine}
+                  onExecuteGeofence={handleExecuteGeofence}
+                  onExecuteExplorePlaces={handleExecuteExplorePlaces}
+                  onNavigateToTab={(tab) => {
+                    setActiveTab(tab);
+                    setMobileDrawerHeight('half');
+                    setIsCopilotModalOpen(false);
+                  }}
+                  compact
+                />
+              </div>
+            </section>
+          </div>
+        )}
 
         {/* Active Geofence Floating Banner */}
         <GeofenceActiveBanner
@@ -875,23 +938,25 @@ export function AppShell({ controller }: AppShellProps) {
   const [mapStyle, setMapStyle] = useState<MapStyleKey>('liberty');
 
   return (
-    <div className="app-viewport relative w-screen min-h-0 overflow-hidden flex flex-col bg-slate-950 text-slate-100 font-sans">
-      <AppHeader controller={controller} tabsConfig={tabsConfig} />
-      <div className="relative min-h-0 flex-1 w-full overflow-hidden">
-        <AppMap
-          controller={controller}
-          mapStyle={mapStyle}
-          onMapStyleChange={setMapStyle}
-        />
-        <AppDesktopSidebar controller={controller} tabsConfig={tabsConfig} />
-        <AppSidebarRestore controller={controller} />
-        <AppMobileDrawer controller={controller} tabsConfig={tabsConfig} />
-        <AppOverlays
-          controller={controller}
-          mapStyle={mapStyle}
-          onMapStyleChange={setMapStyle}
-        />
+    <CopilotChatProvider>
+      <div className="app-viewport relative w-screen min-h-0 overflow-hidden flex flex-col bg-slate-950 text-slate-100 font-sans">
+        <AppHeader controller={controller} tabsConfig={tabsConfig} />
+        <div className="relative min-h-0 flex-1 w-full overflow-hidden">
+          <AppMap
+            controller={controller}
+            mapStyle={mapStyle}
+            onMapStyleChange={setMapStyle}
+          />
+          <AppDesktopSidebar controller={controller} tabsConfig={tabsConfig} />
+          <AppSidebarRestore controller={controller} />
+          <AppMobileDrawer controller={controller} tabsConfig={tabsConfig} />
+          <AppOverlays
+            controller={controller}
+            mapStyle={mapStyle}
+            onMapStyleChange={setMapStyle}
+          />
+        </div>
       </div>
-    </div>
+    </CopilotChatProvider>
   );
 }
