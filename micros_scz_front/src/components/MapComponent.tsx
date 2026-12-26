@@ -1,6 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
-import type { Coordinates, POIItem, RouteItem, TripOption } from '../types.ts';
+import type {
+  BusinessSearchResult,
+  Coordinates,
+  POIItem,
+  RouteItem,
+  TripOption,
+} from '../types.ts';
 import { MAP_STYLES, type MapStyleKey } from '../utils/map-styles.ts';
 
 // Configure MapLibre to use local worker URL
@@ -19,7 +25,14 @@ interface MapComponentProps {
   activeTrip: TripOption | null;
   selectedPOI: POIItem | null;
   allPOIs?: POIItem[];
-  activeMode: 'copilot' | 'lines' | 'near' | 'route' | 'places' | 'dataset';
+  activeMode:
+    | 'copilot'
+    | 'lines'
+    | 'near'
+    | 'route'
+    | 'places'
+    | 'dataset'
+    | 'business';
   routeTarget: 'A' | 'B';
   liveLocation: Coordinates | null;
   isLiveLocationActive: boolean;
@@ -34,6 +47,7 @@ interface MapComponentProps {
     isVisible: boolean;
     color: string;
   };
+  businessResults?: BusinessSearchResult[];
   onRegisterCaptureMap?: (captureFn: (options?: { hidePins?: boolean }) => Promise<string>) => void;
 }
 
@@ -875,6 +889,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   mapStyle,
   onMapStyleChange,
   customDataset,
+  businessResults = [],
   onRegisterCaptureMap,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -900,6 +915,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   const markerBRef = useRef<maplibregl.Marker | null>(null);
   const markerPRef = useRef<maplibregl.Marker | null>(null);
   const markerPOIRef = useRef<maplibregl.Marker | null>(null);
+  const businessMarkersRef = useRef<maplibregl.Marker[]>([]);
   const markerUserLocationRef = useRef<maplibregl.Marker | null>(null);
   const hasCenteredLiveLocationRef = useRef(false);
 
@@ -942,6 +958,10 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         if (markerBRef.current?.getElement()) markersToHide.push(markerBRef.current.getElement());
         if (markerPRef.current?.getElement()) markersToHide.push(markerPRef.current.getElement());
         if (markerPOIRef.current?.getElement()) markersToHide.push(markerPOIRef.current.getElement());
+        businessMarkersRef.current.forEach((marker) => {
+          const element = marker.getElement();
+          if (element) markersToHide.push(element);
+        });
         if (markerUserLocationRef.current?.getElement()) {
           markersToHide.push(markerUserLocationRef.current.getElement());
         }
@@ -1107,6 +1127,47 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     pointP,
     selectedPOI,
   });
+
+  useEffect(() => {
+    businessMarkersRef.current.forEach((marker) => marker.remove());
+    businessMarkersRef.current = [];
+    if (!mapLoaded || !mapRef.current || businessResults.length === 0) return;
+
+    const map = mapRef.current;
+    const bounds = new maplibregl.LngLatBounds();
+    let markerCount = 0;
+    for (const business of businessResults) {
+      for (const location of business.locations) {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className =
+          'flex h-9 max-w-48 items-center gap-1.5 rounded-full border-2 border-white bg-emerald-700 px-2.5 text-left text-[11px] font-bold text-white shadow-xl shadow-emerald-950/50 transition hover:scale-105';
+        element.title = `${business.name}${location.name ? ` · ${location.name}` : ''}`;
+        element.setAttribute('aria-label', `Negocio en el mapa: ${business.name}`);
+        element.textContent = business.name;
+        const marker = new maplibregl.Marker({
+          element,
+          anchor: 'bottom',
+        })
+          .setLngLat([location.lon, location.lat])
+          .addTo(map);
+        businessMarkersRef.current.push(marker);
+        bounds.extend([location.lon, location.lat]);
+        markerCount += 1;
+      }
+    }
+
+    if (markerCount === 1) {
+      map.flyTo({ center: bounds.getCenter(), zoom: 15, duration: 700 });
+    } else if (markerCount > 1) {
+      map.fitBounds(bounds, { padding: 72, maxZoom: 15, duration: 700 });
+    }
+
+    return () => {
+      businessMarkersRef.current.forEach((marker) => marker.remove());
+      businessMarkersRef.current = [];
+    };
+  }, [businessResults, mapLoaded]);
 
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) {

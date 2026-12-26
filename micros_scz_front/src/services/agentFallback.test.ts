@@ -124,6 +124,17 @@ test('local parser handles line and category requests', () => {
   ]);
 });
 
+test('local parser routes business searches to the business directory', () => {
+  const result = parseAgentMessageLocally('¿Dónde venden zapatos?', places);
+
+  assert.deepEqual(result.functionCalls, [
+    {
+      name: 'searchBusinesses',
+      args: { query: '¿Dónde venden zapatos?' },
+    },
+  ]);
+});
+
 test('local parser asks for a real place instead of inventing a nearby location', () => {
   const result = parseAgentMessageLocally(
     '¿Qué micros pasan cerca de un lugar desconocido?',

@@ -17,13 +17,14 @@ import { FeedbackModal } from './components/FeedbackModal.tsx';
 import { TransportComplaintModal } from './components/TransportComplaintModal.tsx';
 import { ModerationModal } from './components/ModerationModal.tsx';
 import { AddPlaceModal } from './components/AddPlaceModal.tsx';
+import { BusinessTab } from './components/BusinessTab.tsx';
 import { CopilotChatProvider } from './components/CopilotChatContext.tsx';
 import {
   Bus,
   MapPin,
   Route as RouteIcon,
   Radar,
-  FileCode,
+  Store,
   ChevronDown,
   ChevronUp,
   ChevronLeft,
@@ -55,11 +56,11 @@ const tabsConfig = [
     { id: 'near', label: 'Cerca', icon: Radar },
     { id: 'route', label: 'Navegación', icon: RouteIcon },
     { id: 'places', label: 'Lugares', icon: MapPin },
-    { id: 'dataset', label: 'Agregar', icon: FileCode },
+    { id: 'business', label: 'Mi negocio', icon: Store },
   ] as const;
 
 function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
-  const { stats, activeTab, setActiveTab, isSidebarCollapsed, setIsSidebarCollapsed, isLoading, user, setIsModerationOpen, handleOpenFeedback, handleOpenTransportComplaint, setIsAuthModalOpen, setIsHelpOpen } = controller;
+  const { stats, activeTab, setActiveTab, isSidebarCollapsed, setIsSidebarCollapsed, isLoading, user, setIsModerationOpen, handleOpenFeedback, handleOpenTransportComplaint, setIsAuthModalOpen, setIsHelpOpen, setMobileDrawerHeight } = controller;
   return (
     <>
       {/* Top Navbar */}
@@ -198,6 +199,31 @@ function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
         </div>
 
         <div className="flex flex-none items-center gap-1 md:hidden">
+          {user?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setIsModerationOpen(true)}
+              data-testid="moderation-button-mobile"
+              className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-emerald-700/70 bg-emerald-950/60 text-emerald-200 transition hover:bg-emerald-900"
+              aria-label="Abrir moderación"
+              title="Moderar solicitudes"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('business');
+              setMobileDrawerHeight('half');
+            }}
+            data-testid="business-button-mobile"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-emerald-800/70 bg-emerald-950/60 text-emerald-200 transition hover:bg-emerald-900"
+            aria-label="Abrir Mi negocio"
+            title="Mi negocio"
+          >
+            <Store className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={handleOpenTransportComplaint}
@@ -256,7 +282,7 @@ function AppMap({
   mapStyle,
   onMapStyleChange,
 }: AppShellProps & MapStyleProps) {
-  const { geoJsonData, visibleRouteIds, highlightedRouteId, pointP, pointA, pointB, activeTrip, selectedPOI, pois, activeTab, routeTarget, liveLocation, isLiveLocationActive, handleMapClickPoint, handleHighlightRoute, setSelectedPOI, searchRadiusMeters, customDataset } = controller;
+  const { geoJsonData, visibleRouteIds, highlightedRouteId, pointP, pointA, pointB, activeTrip, selectedPOI, pois, activeTab, routeTarget, liveLocation, isLiveLocationActive, handleMapClickPoint, handleHighlightRoute, setSelectedPOI, searchRadiusMeters, customDataset, businessSearchResults } = controller;
   return (
     <>
         {/* Full-screen MapLibre GL instance */}
@@ -281,6 +307,7 @@ function AppMap({
           mapStyle={mapStyle}
           onMapStyleChange={onMapStyleChange}
           customDataset={customDataset}
+          businessResults={businessSearchResults || []}
         />
     </>
   );
@@ -295,6 +322,7 @@ function getSidebarStatusLabel(controller: AppController) {
     route: pointA && pointB ? `${trips.length} rutas` : 'A → B',
     places: `${pois.length} lugares`,
     dataset: 'Datos del mapa',
+    business: 'Mi negocio',
   };
   return labels[activeTab];
 }
@@ -316,6 +344,9 @@ function renderDesktopSidebarContent(controller: AppController): React.ReactNode
     setSelectedPOI, setIsAddPlaceModalOpen, handleDeletePlace, handleLoadCustomFile,
     loadDefaultDataset, handleToggleCustomDatasetVisibility,
     handleChangeCustomDatasetColor, handleClearCustomDataset,
+    user: currentUser, setIsAuthModalOpen, pickedBusinessCoords,
+    businessLocationPickIndex, handleStartPickBusinessCoords, showToast,
+    businessSearchResults, handleSearchBusinesses,
   } = controller;
 
   switch (activeTab) {
@@ -329,6 +360,8 @@ function renderDesktopSidebarContent(controller: AppController): React.ReactNode
           onExecuteHighlightLine={handleExecuteHighlightLine}
           onExecuteGeofence={handleExecuteGeofence}
           onExecuteExplorePlaces={handleExecuteExplorePlaces}
+          onExecuteBusinessSearch={handleSearchBusinesses}
+          businessSearchResults={businessSearchResults}
           onNavigateToTab={controller.setActiveTab}
         />
       );
@@ -410,6 +443,17 @@ function renderDesktopSidebarContent(controller: AppController): React.ReactNode
           onOpenFeedbackForPlace={(name) => handleOpenFeedback('place', name)}
         />
       );
+    case 'business':
+      return (
+        <BusinessTab
+          user={currentUser}
+          pickedCoordinates={pickedBusinessCoords}
+          pickedLocationIndex={businessLocationPickIndex}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onPickCoordinates={handleStartPickBusinessCoords}
+          onToast={showToast}
+        />
+      );
     case 'dataset':
       return (
         <DatasetTab
@@ -485,7 +529,7 @@ function AppSidebarRestore({ controller }: AppShellProps) {
 }
 
 function AppMobileDrawer({ controller, tabsConfig }: AppNavigationProps) {
-  const { activeTab, setActiveTab, mobileDrawerHeight, setMobileDrawerHeight, routes, pois, pointP, nearResults, searchRadiusMeters, isLoading, visibleRouteIds, highlightedRouteId, favoriteLines, pointA, pointB, pointAAddress, pointBAddress, routeTarget, trips, activeTrip, favoriteTrips, matchingTripFavorite, alarmConfig, selectedPOI, user, dbConfigured, stats, customDataset, handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine, handleExecuteGeofence, handleExecuteExplorePlaces, handleToggleRouteVisibility, handleShowAllRoutes, handleHideAllRoutes, handleHighlightRoute, handleZoomToRoute, handleToggleFavoriteLine, handleOpenFeedback, setSearchRadiusMeters, handleLocateUser, setPointP, handleSetPointAs, setRouteTarget, handleSwapPoints, setPointA, setPointB, handleSelectTrip, handleOpenGeofenceForTarget, handleOpenNavigationAnimation, handleToggleFavoriteTrip, handleApplyFavoriteTrip, handleDeleteFavorite, setSelectedPOI, setIsAddPlaceModalOpen, handleDeletePlace, handleLoadCustomFile, loadDefaultDataset, handleToggleCustomDatasetVisibility, handleChangeCustomDatasetColor, handleClearCustomDataset } = controller;
+  const { activeTab, setActiveTab, mobileDrawerHeight, setMobileDrawerHeight, routes, pois, pointP, nearResults, searchRadiusMeters, isLoading, visibleRouteIds, highlightedRouteId, favoriteLines, pointA, pointB, pointAAddress, pointBAddress, routeTarget, trips, activeTrip, favoriteTrips, matchingTripFavorite, alarmConfig, selectedPOI, user, dbConfigured, stats, customDataset, handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine, handleExecuteGeofence, handleExecuteExplorePlaces, handleSearchBusinesses, businessSearchResults, handleToggleRouteVisibility, handleShowAllRoutes, handleHideAllRoutes, handleHighlightRoute, handleZoomToRoute, handleToggleFavoriteLine, handleOpenFeedback, setSearchRadiusMeters, handleLocateUser, setPointP, handleSetPointAs, setRouteTarget, handleSwapPoints, setPointA, setPointB, handleSelectTrip, handleOpenGeofenceForTarget, handleOpenNavigationAnimation, handleToggleFavoriteTrip, handleApplyFavoriteTrip, handleDeleteFavorite, setSelectedPOI, setIsAddPlaceModalOpen, handleDeletePlace, handleLoadCustomFile, loadDefaultDataset, handleToggleCustomDatasetVisibility, handleChangeCustomDatasetColor, handleClearCustomDataset, pickedBusinessCoords, businessLocationPickIndex, handleStartPickBusinessCoords, setIsAuthModalOpen, showToast } = controller;
   const mobileTabContainerRef = useRef<HTMLDivElement>(null);
   const mobileTabItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   useEffect(() => {
@@ -594,6 +638,8 @@ function AppMobileDrawer({ controller, tabsConfig }: AppNavigationProps) {
                   onExecuteHighlightLine={handleExecuteHighlightLine}
                   onExecuteGeofence={handleExecuteGeofence}
                   onExecuteExplorePlaces={handleExecuteExplorePlaces}
+                  onExecuteBusinessSearch={handleSearchBusinesses}
+                  businessSearchResults={businessSearchResults}
                   onNavigateToTab={(tab) => setActiveTab(tab)}
                 />
               )}
@@ -676,6 +722,17 @@ function AppMobileDrawer({ controller, tabsConfig }: AppNavigationProps) {
                 />
               )}
 
+              {activeTab === 'business' && (
+                <BusinessTab
+                  user={user}
+                  pickedCoordinates={pickedBusinessCoords}
+                  pickedLocationIndex={businessLocationPickIndex}
+                  onOpenAuth={() => setIsAuthModalOpen(true)}
+                  onPickCoordinates={handleStartPickBusinessCoords}
+                  onToast={showToast}
+                />
+              )}
+
               {activeTab === 'dataset' && (
                 <DatasetTab
                   stats={stats}
@@ -700,7 +757,7 @@ function AppOverlays({
   mapStyle,
   onMapStyleChange,
 }: AppShellProps & MapStyleProps) {
-  const { isLoading, isGeofenceModalOpen, setIsGeofenceModalOpen, alarmConfig, pointB, pointBAddress, pointP, handleActivateGeofence, handleDeactivateGeofence, handleSimulateApproach, isSimulatingApproach, isSoundMuted, handleStopAlarm, handleMuteSound, toastMessage, isHelpOpen, setIsHelpOpen, isAnimationModalOpen, setIsAnimationModalOpen, selectedAnimationTrip, activeTrip, isPickingPlaceCoords, setIsPickingPlaceCoords, isPickingComplaintCoords, isTransportComplaintModalOpen, setIsTransportComplaintModalOpen, transportComplaintCoords, transportComplaintLocationAccuracy, transportComplaintResetToken, handleStartPickComplaintCoords, handleCancelPickComplaintCoords, handleSetTransportComplaintLocation, setIsAddPlaceModalOpen, isAuthModalOpen, setIsAuthModalOpen, user, setUser, dbConfigured, refreshCommunityData, showToast, handleSignOut, setIsModerationOpen, isAddPlaceModalOpen, allCategories, pickedPlaceCoords, isFeedbackModalOpen, setIsFeedbackModalOpen, feedbackDefaultTarget, isModerationOpen, handleOpenFeedback, handleOpenNavigationAnimation, handleOpenGeofenceForTarget, handleToggleLiveLocation, isLiveLocationActive, handleClearMap, mobileDrawerHeight, routes, setActiveTab, setMobileDrawerHeight, handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine, handleExecuteGeofence, handleExecuteExplorePlaces } = controller;
+  const { isLoading, isGeofenceModalOpen, setIsGeofenceModalOpen, alarmConfig, pointB, pointBAddress, pointP, handleActivateGeofence, handleDeactivateGeofence, handleSimulateApproach, isSimulatingApproach, isSoundMuted, handleStopAlarm, handleMuteSound, toastMessage, isHelpOpen, setIsHelpOpen, isAnimationModalOpen, setIsAnimationModalOpen, selectedAnimationTrip, activeTrip, isPickingPlaceCoords, setIsPickingPlaceCoords, isPickingBusinessCoords, setIsPickingBusinessCoords, isPickingComplaintCoords, isTransportComplaintModalOpen, setIsTransportComplaintModalOpen, transportComplaintCoords, transportComplaintLocationAccuracy, transportComplaintResetToken, handleStartPickComplaintCoords, handleCancelPickComplaintCoords, handleSetTransportComplaintLocation, setIsAddPlaceModalOpen, isAuthModalOpen, setIsAuthModalOpen, user, setUser, dbConfigured, refreshCommunityData, showToast, handleSignOut, setIsModerationOpen, isAddPlaceModalOpen, allCategories, pickedPlaceCoords, isFeedbackModalOpen, setIsFeedbackModalOpen, feedbackDefaultTarget, isModerationOpen, handleOpenFeedback, handleOpenNavigationAnimation, handleOpenGeofenceForTarget, handleToggleLiveLocation, isLiveLocationActive, handleClearMap, mobileDrawerHeight, routes, setActiveTab, setMobileDrawerHeight, handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine, handleExecuteGeofence, handleExecuteExplorePlaces, handleSearchBusinesses } = controller;
   const [isCopilotModalOpen, setIsCopilotModalOpen] = useState(false);
   const complaintLineOptions = Array.from(
     new Map(
@@ -774,6 +831,8 @@ function AppOverlays({
                   onExecuteHighlightLine={handleExecuteHighlightLine}
                   onExecuteGeofence={handleExecuteGeofence}
                   onExecuteExplorePlaces={handleExecuteExplorePlaces}
+                  onExecuteBusinessSearch={handleSearchBusinesses}
+                  businessSearchResults={controller.businessSearchResults}
                   onNavigateToTab={(tab) => {
                     setActiveTab(tab);
                     setMobileDrawerHeight('half');
@@ -850,6 +909,19 @@ function AppOverlays({
               className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px]"
             >
               Volver
+            </button>
+          </div>
+        )}
+
+        {isPickingBusinessCoords && (
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-xl border border-emerald-500/70 bg-emerald-950/95 px-4 py-2 text-xs font-semibold text-emerald-100 shadow-2xl">
+            <span>Toca el mapa para marcar la sucursal</span>
+            <button
+              type="button"
+              onClick={() => setIsPickingBusinessCoords(false)}
+              className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
+            >
+              Cancelar
             </button>
           </div>
         )}

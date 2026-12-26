@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   CommunityPOIItem,
   Coordinates,
+  BusinessSearchResult,
   DatasetStats,
   FavoriteRouteItem,
   FeedbackTargetType,
@@ -22,6 +23,7 @@ import {
   deleteFavoriteRoute,
   fetchCurrentUser,
   closeSession,
+  searchBusinesses,
 } from './services/communityService.ts';
 import {
   mergeStaticAndCommunityCategories,
@@ -70,6 +72,13 @@ export function useAppController() {
   const [isAddPlaceModalOpen, setIsAddPlaceModalOpen] = useState<boolean>(false);
   const [isPickingPlaceCoords, setIsPickingPlaceCoords] = useState<boolean>(false);
   const [pickedPlaceCoords, setPickedPlaceCoords] = useState<Coordinates | null>(null);
+  const [isPickingBusinessCoords, setIsPickingBusinessCoords] = useState(false);
+  const [businessLocationPickIndex, setBusinessLocationPickIndex] = useState(0);
+  const [pickedBusinessCoords, setPickedBusinessCoords] =
+    useState<Coordinates | null>(null);
+  const [businessSearchQuery, setBusinessSearchQuery] = useState('');
+  const [businessSearchResults, setBusinessSearchResults] =
+    useState<BusinessSearchResult[] | null>(null);
 
   const pois = useMemo(
     () => mergeStaticAndCommunityPlaces(staticPois, communityPois),
@@ -102,7 +111,7 @@ export function useAppController() {
 
   // Active navigation / tab
   const [activeTab, setActiveTab] = useState<
-    'copilot' | 'lines' | 'near' | 'route' | 'places' | 'dataset'
+    'copilot' | 'lines' | 'near' | 'route' | 'places' | 'dataset' | 'business'
   >('copilot');
 
   // Near mode state
@@ -280,6 +289,36 @@ export function useAppController() {
     }
   };
 
+  const handleStartPickBusinessCoords = (locationIndex: number) => {
+    setBusinessLocationPickIndex(locationIndex);
+    setPickedBusinessCoords(null);
+    setIsPickingBusinessCoords(true);
+    setMobileDrawerHeight('collapsed');
+    showToast('Toca el mapa para marcar la ubicación del negocio');
+  };
+
+  const handleSearchBusinesses = async (query: string) => {
+    setBusinessSearchQuery(query);
+    setBusinessSearchResults(null);
+    try {
+      const results = await searchBusinesses(query);
+      setBusinessSearchResults(results);
+      showToast(
+        results.length > 0
+          ? `Encontré ${results.length} negocios que coinciden con tu búsqueda`
+          : 'No encontré negocios coincidentes en la información registrada'
+      );
+    } catch (error: unknown) {
+      console.error('Error al buscar negocios:', error);
+      showToast(
+        getUserFriendlyError(
+          error,
+          'No pudimos buscar negocios en este momento. Inténtalo nuevamente.'
+        )
+      );
+    }
+  };
+
   const handleToggleCustomDatasetVisibility = () => {
     setCustomDataset((prev) => ({
       ...prev,
@@ -386,6 +425,15 @@ export function useAppController() {
 
   // Map Click Handler: responds based on activeTab or coordinate picking
   const handleMapClickPoint = (coords: Coordinates) => {
+    if (isPickingBusinessCoords) {
+      setPickedBusinessCoords(coords);
+      setIsPickingBusinessCoords(false);
+      setActiveTab('business');
+      setMobileDrawerHeight('half');
+      showToast('Ubicación añadida a la sucursal');
+      return;
+    }
+
     if (isPickingComplaintCoords) {
       setTransportComplaintCoords(coords);
       setTransportComplaintLocationAccuracy(null);
@@ -1184,6 +1232,10 @@ export function useAppController() {
     handleDeleteFavorite, handleDeletePlace, handleOpenGeofenceForTarget,
     handleActivateGeofence, handleDeactivateGeofence, handleSimulateApproach,
     handleStopAlarm, handleMuteSound, isSoundMuted, handleSignOut, refreshCommunityData,
+    isPickingBusinessCoords, setIsPickingBusinessCoords,
+    pickedBusinessCoords, businessLocationPickIndex,
+    handleStartPickBusinessCoords, businessSearchQuery, businessSearchResults,
+    handleSearchBusinesses,
     handleLoadCustomFile, loadDefaultDataset, handleToggleCustomDatasetVisibility,
     handleChangeCustomDatasetColor, handleClearCustomDataset,
   };

@@ -6,6 +6,7 @@ import {
   POIItem,
   RouteItem,
 } from '../types.ts';
+import type { BusinessSearchResult } from '../types.ts';
 import { sendAgentMessage } from '../services/agentService.ts';
 import {
   Sparkles,
@@ -75,6 +76,8 @@ interface CopilotTabProps {
   onExecuteHighlightLine: (lineIdOrNumber: string) => void;
   onExecuteGeofence: (targetName: string, thresholdMeters?: number) => void;
   onExecuteExplorePlaces: (category?: string, query?: string) => void;
+  onExecuteBusinessSearch: (query: string) => void;
+  businessSearchResults: BusinessSearchResult[] | null;
   onNavigateToTab: (tab: 'lines' | 'near' | 'route' | 'places') => void;
 }
 
@@ -84,6 +87,7 @@ const QUICK_SUGGESTIONS = [
   'Mostrame por dónde va la línea 72',
   'Avísame a 200m del Parque Urbano',
   'Hospitales cerca del 2do o 3er anillo',
+  '¿Dónde encuentro tiendas de ropa?',
 ];
 
 interface ChatMessagesViewProps {
@@ -152,6 +156,7 @@ function ChatMessagesView({
                           {fc.name === 'highlightLine' && <Bus className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
                           {fc.name === 'setGeofenceAlarm' && <BellRing className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
                           {fc.name === 'explorePlaces' && <Building className="w-3.5 h-3.5 text-indigo-400 shrink-0" />}
+                          {fc.name === 'searchBusinesses' && <Building className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
 
                           <div className="min-w-0 text-[11px]">
                             {fc.name === 'planRoute' && (
@@ -177,6 +182,11 @@ function ChatMessagesView({
                             {fc.name === 'explorePlaces' && (
                               <p className="truncate font-semibold text-slate-200">
                                 Explorar: {fc.args.category || fc.args.query || 'Lugares'}
+                              </p>
+                            )}
+                            {fc.name === 'searchBusinesses' && (
+                              <p className="truncate font-semibold text-slate-200">
+                                Buscar negocios: {fc.args.query || 'por categoría'}
                               </p>
                             )}
                           </div>
@@ -317,6 +327,8 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
   onExecuteHighlightLine,
   onExecuteGeofence,
   onExecuteExplorePlaces,
+  onExecuteBusinessSearch,
+  businessSearchResults,
   onNavigateToTab,
   compact = false,
 }) => {
@@ -519,6 +531,8 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
     } else if (name === 'explorePlaces') {
       onExecuteExplorePlaces(args.category, args.query);
       onNavigateToTab('places');
+    } else if (name === 'searchBusinesses') {
+      onExecuteBusinessSearch(args.query);
     }
 
     // Mark action as executed in message
@@ -631,6 +645,51 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
         messagesEndRef={messagesEndRef}
         executeFunctionCall={executeFunctionCall}
       />
+
+      {businessSearchResults !== null && (
+        <section className="max-h-44 flex-none space-y-1 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/80 p-2">
+          <h3 className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+            Negocios encontrados · información publicada por el negocio
+          </h3>
+          {businessSearchResults.length === 0 ? (
+            <p className="py-2 text-[11px] text-slate-400">
+              No encontramos coincidencias en las fichas publicadas.
+            </p>
+          ) : businessSearchResults.map((business) => (
+            <article key={business.id} className="rounded-lg border border-slate-800 bg-slate-950/60 p-2">
+              <h4 className="text-[11px] font-semibold text-slate-100">{business.name}</h4>
+              <p className="text-[10px] text-emerald-300">{business.category}</p>
+              {business.description && (
+                <p className="mt-1 text-[10px] text-slate-300">{business.description}</p>
+              )}
+              {business.locations.map((location) => (
+                <p key={location.id} className="mt-1 text-[10px] text-slate-400">
+                  {location.name ? `${location.name} · ` : ''}
+                  {location.addressDir || `${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}`}
+                </p>
+              ))}
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
+                {business.websiteUrl && (
+                  <a href={business.websiteUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+                    Sitio web
+                  </a>
+                )}
+                {business.catalogUrl && (
+                  <a href={business.catalogUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
+                    Catálogo
+                  </a>
+                )}
+                {business.phone && <span className="text-slate-300">{business.phone}</span>}
+                {business.whatsappUrl && (
+                  <a href={business.whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-300 hover:underline">
+                    WhatsApp
+                  </a>
+                )}
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
 
       {/* Quick Suggestion Pills */}
       {messages.length <= 2 && (

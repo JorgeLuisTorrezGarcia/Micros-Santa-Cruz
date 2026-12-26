@@ -174,6 +174,76 @@ export type PlaceVisibility =
   | 'public_approved'
   | 'rejected';
 
+export const BUSINESS_CATEGORIES = [
+  'Ropa y moda',
+  'Calzados',
+  'Restaurantes y cafeterías',
+  'Alimentos y bebidas',
+  'Salud y bienestar',
+  'Servicios profesionales',
+  'Hogar y decoración',
+  'Otros',
+] as const;
+
+export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
+export type BusinessStatus =
+  | 'pending'
+  | 'public_approved'
+  | 'rejected'
+  | 'archived';
+
+export interface BusinessLocationInput {
+  name: string | null;
+  lat: number;
+  lon: number;
+  addressDir: string | null;
+}
+
+export interface BusinessProfileInput {
+  name: string;
+  category: BusinessCategory;
+  description: string | null;
+  websiteUrl: string | null;
+  catalogUrl: string | null;
+  phone: string | null;
+  whatsappUrl: string | null;
+  locations: BusinessLocationInput[];
+}
+
+export interface BusinessLocationItem extends BusinessLocationInput {
+  id: string;
+  businessId: string;
+}
+
+export interface BusinessRevisionItem {
+  id: string;
+  payload: BusinessProfileInput;
+  createdAt: string;
+}
+
+export interface BusinessOwnerItem extends BusinessProfileInput {
+  id: string;
+  ownerUserId: string;
+  status: BusinessStatus;
+  moderationNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  locations: BusinessLocationItem[];
+  pendingRevision: BusinessRevisionItem | null;
+}
+
+export interface BusinessSearchResult {
+  id: string;
+  name: string;
+  category: BusinessCategory;
+  description: string | null;
+  websiteUrl: string | null;
+  catalogUrl: string | null;
+  phone: string | null;
+  whatsappUrl: string | null;
+  locations: BusinessLocationItem[];
+}
+
 export interface PlaceCategoryItem {
   id: string;
   slug: string;
@@ -311,6 +381,40 @@ export interface ModerationQueue {
     slug: string;
     name: string;
     status: 'approved' | 'pending' | 'rejected';
+    createdAt: string;
+  }>;
+  pendingBusinesses: Array<{
+    id: string;
+    name: string;
+    category: BusinessCategory;
+    description: string | null;
+    websiteUrl: string | null;
+    catalogUrl: string | null;
+    phone: string | null;
+    whatsappUrl: string | null;
+    ownerName: string;
+    ownerEmail: string;
+    createdAt: string;
+    locations: Array<{
+      name: string | null;
+      lat: number;
+      lon: number;
+      addressDir: string | null;
+    }>;
+  }>;
+  publicBusinesses: Array<{
+    id: string;
+    name: string;
+    category: BusinessCategory;
+    updatedAt: string;
+  }>;
+  pendingBusinessRevisions: Array<{
+    id: string;
+    businessId: string;
+    businessName: string;
+    payload: BusinessProfileInput;
+    ownerName: string;
+    ownerEmail: string;
     createdAt: string;
   }>;
   openFeedback: FeedbackItem[];

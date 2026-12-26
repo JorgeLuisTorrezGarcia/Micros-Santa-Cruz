@@ -205,6 +205,20 @@ export function parseAgentMessageLocally(
     );
   }
 
+  const businessSearchIntent =
+    /\b(negocio|negocios|tienda|tiendas|comprar|compra|busco|buscar|vende|venden|ropa|zapato|zapatos|calzado|calzados|restaurante|restaurantes|cafeteria|comer|catalogo)\b/.test(
+      normalizedMessage
+    );
+  if (businessSearchIntent) {
+    return createResponse(
+      'Buscaré negocios usando la información que sus dueños publicaron.',
+      {
+        name: 'searchBusinesses',
+        args: { query: message },
+      }
+    );
+  }
+
   const category = getPlaceCategory(normalizedMessage);
   const explicitPlaceSearch =
     /\b(lugares|sitios|atracciones|mostrame|mostrar|explorar|explora|busca|buscar|lista)\b/.test(

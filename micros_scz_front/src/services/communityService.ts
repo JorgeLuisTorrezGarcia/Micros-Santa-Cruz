@@ -1,5 +1,8 @@
 import type {
   ApiHealthStatus,
+  BusinessOwnerItem,
+  BusinessProfileInput,
+  BusinessSearchResult,
   CommunityPOIItem,
   CreateTransportComplaintPayload,
   FavoriteRouteItem,
@@ -78,6 +81,45 @@ export async function fetchCurrentUser(): Promise<UserProfile | null> {
   return res.user;
 }
 
+export async function fetchMyBusinesses(): Promise<BusinessOwnerItem[]> {
+  const response = await apiRequest<{ businesses: BusinessOwnerItem[] }>(
+    '/api/businesses/mine'
+  );
+  return response.businesses;
+}
+
+export async function createBusiness(
+  payload: BusinessProfileInput
+): Promise<BusinessOwnerItem> {
+  const response = await apiRequest<{ business: BusinessOwnerItem }>(
+    '/api/businesses',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+  return response.business;
+}
+
+export async function updateBusiness(
+  id: string,
+  payload: BusinessProfileInput
+): Promise<{ business?: BusinessOwnerItem; revision?: { status: 'pending' } }> {
+  return apiRequest(`/api/businesses/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function searchBusinesses(
+  query: string
+): Promise<BusinessSearchResult[]> {
+  const response = await apiRequest<{ businesses: BusinessSearchResult[] }>(
+    `/api/businesses/search?q=${encodeURIComponent(query)}`
+  );
+  return response.businesses;
+}
+
 export async function bootstrapCommunity(): Promise<BootstrapResponse> {
   return apiRequest<BootstrapResponse>('/api/community/bootstrap');
 }
@@ -154,7 +196,13 @@ export async function fetchModerationQueue(): Promise<ModerationQueue> {
 }
 
 export async function moderateEntity(
-  entity: 'place' | 'category' | 'feedback' | 'complaint',
+  entity:
+    | 'place'
+    | 'category'
+    | 'feedback'
+    | 'complaint'
+    | 'business'
+    | 'business_revision',
   id: string,
   status: string,
   moderationNote?: string
