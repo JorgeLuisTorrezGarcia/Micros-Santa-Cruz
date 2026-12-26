@@ -8,6 +8,7 @@ import {
   integer,
   timestamp,
   index,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 
 export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
@@ -22,6 +23,19 @@ export const placeVisibilityEnum = pgEnum('place_visibility', [
   'private',
   'public_pending',
   'public_approved',
+  'rejected',
+]);
+
+export const businessStatusEnum = pgEnum('business_status', [
+  'pending',
+  'public_approved',
+  'rejected',
+  'archived',
+]);
+
+export const businessRevisionStatusEnum = pgEnum('business_revision_status', [
+  'pending',
+  'approved',
   'rejected',
 ]);
 
@@ -115,6 +129,92 @@ export const places = pgTable('places', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
+
+export interface BusinessSnapshot {
+  name: string;
+  category: string;
+  description: string | null;
+  websiteUrl: string | null;
+  catalogUrl: string | null;
+  phone: string | null;
+  whatsappUrl: string | null;
+  locations: Array<{
+    name: string | null;
+    lat: number;
+    lon: number;
+    addressDir: string | null;
+  }>;
+}
+
+export const businesses = pgTable(
+  'businesses',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    ownerUserId: uuid('owner_user_id')
+      .references(() => users.id, { onDelete: 'restrict' })
+      .notNull(),
+    name: text('name').notNull(),
+    category: text('category').notNull(),
+    description: text('description'),
+    websiteUrl: text('website_url'),
+    catalogUrl: text('catalog_url'),
+    phone: text('phone'),
+    whatsappUrl: text('whatsapp_url'),
+    status: businessStatusEnum('status').default('pending').notNull(),
+    moderatedByUserId: uuid('moderated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    moderationNote: text('moderation_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('businesses_owner_status_idx').on(table.ownerUserId, table.status),
+    index('businesses_public_category_idx').on(table.status, table.category),
+  ]
+);
+
+export const businessLocations = pgTable(
+  'business_locations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    businessId: uuid('business_id')
+      .references(() => businesses.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name'),
+    lat: doublePrecision('lat').notNull(),
+    lon: doublePrecision('lon').notNull(),
+    addressDir: text('address_dir'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index('business_locations_business_idx').on(table.businessId)]
+);
+
+export const businessRevisions = pgTable(
+  'business_revisions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    businessId: uuid('business_id')
+      .references(() => businesses.id, { onDelete: 'cascade' })
+      .notNull(),
+    payload: jsonb('payload').$type<BusinessSnapshot>().notNull(),
+    status: businessRevisionStatusEnum('status').default('pending').notNull(),
+    moderationNote: text('moderation_note'),
+    createdByUserId: uuid('created_by_user_id')
+      .references(() => users.id, { onDelete: 'restrict' })
+      .notNull(),
+    moderatedByUserId: uuid('moderated_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('business_revisions_business_status_idx').on(table.businessId, table.status),
+    index('business_revisions_status_created_idx').on(table.status, table.createdAt),
+  ]
+);
 
 export const favoriteRoutes = pgTable('favorite_routes', {
   id: uuid('id').defaultRandom().primaryKey(),

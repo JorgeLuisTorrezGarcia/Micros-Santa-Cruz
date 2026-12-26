@@ -107,6 +107,22 @@ const tools: { functionDeclarations: FunctionDeclaration[] }[] = [
         },
       },
       {
+        name: 'searchBusinesses',
+        description:
+          'Busca negocios aprobados en Santa Cruz por nombre, categoría o descripción registrada. No infieras productos específicos, inventario ni horarios que no aparecen en la ficha.',
+        parameters: {
+          type: Type.OBJECT,
+          properties: {
+            query: {
+              type: Type.STRING,
+              description:
+                'Consulta o categoría expresada por el usuario para buscar en los datos generales publicados de los negocios.',
+            },
+          },
+          required: ['query'],
+        },
+      },
+      {
         name: 'explorePlaces',
         description:
           'Filtra y muestra lugares de interés en Santa Cruz por categoría o término de búsqueda.',
@@ -140,6 +156,7 @@ IMPORTANTE - REGLAS DE EJECUCIÓN AGÉNTICA:
 3. Si el usuario pide ver el recorrido de una línea de micro ("mostrame la 72", "por dónde va la 11"), invoca 'highlightLine'.
 4. Si el usuario pide que le avises o le pongas alarma cuando esté llegando ("avísame a 2 cuadras del Ventura"), invoca 'setGeofenceAlarm'.
 5. Si el usuario busca universidades, hospitales, mercados o atracciones, invoca 'explorePlaces'.
+6. Si busca un negocio por nombre, categoría o descripción, invoca 'searchBusinesses'. Usa solo datos publicados y aprobados; no afirmes disponibilidad de productos, horarios ni otros datos no registrados.
 
 Pautas de comunicación:
 - Responde siempre en español cruceño natural, educado y conciso.

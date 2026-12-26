@@ -4,6 +4,7 @@ import { createCorsMiddleware } from './middleware/cors.ts';
 import { healthRouter } from './routes/health.ts';
 import { authRouter } from './routes/auth.ts';
 import { communityRouter } from './routes/community.ts';
+import { businessesRouter } from './routes/businesses.ts';
 import { favoritesRouter } from './routes/favorites.ts';
 import { feedbackRouter } from './routes/feedback.ts';
 import { complaintRouter } from './routes/complaints.ts';
@@ -32,6 +33,7 @@ export function createApiApp(): Express {
   app.use('/api', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api', communityRouter);
+  app.use('/api', businessesRouter);
   app.use('/api/favorites', favoritesRouter);
   app.use('/api/feedback', feedbackRouter);
   app.use('/api/complaints', complaintRouter);

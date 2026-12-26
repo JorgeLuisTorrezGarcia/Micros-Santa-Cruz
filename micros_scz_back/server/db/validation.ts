@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { BusinessSnapshot } from './schema.ts';
 
 // Santa Cruz de la Sierra + surrounding metropolitan bounds
 export const SCZ_BOUNDS = {
@@ -61,6 +62,67 @@ export const createPlaceSchema = z.object({
   description: z.string().trim().max(500).optional().nullable(),
   visibility: z.enum(['private', 'public_pending']).default('private'),
 });
+
+export const BUSINESS_CATEGORIES = [
+  'Ropa y moda',
+  'Calzados',
+  'Restaurantes y cafeterías',
+  'Alimentos y bebidas',
+  'Salud y bienestar',
+  'Servicios profesionales',
+  'Hogar y decoración',
+  'Otros',
+] as const;
+
+const secureOptionalUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .url('Ingresa un enlace válido.')
+  .refine((value) => value.toLowerCase().startsWith('https://'), {
+    message: 'El enlace debe usar HTTPS.',
+  })
+  .optional()
+  .nullable();
+
+export const businessSnapshotSchema = z
+  .object({
+    name: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres.').max(120),
+    category: z.enum(BUSINESS_CATEGORIES),
+    description: z.string().trim().max(1000).optional().nullable(),
+    websiteUrl: secureOptionalUrl,
+    catalogUrl: secureOptionalUrl,
+    phone: z.string().trim().max(40).optional().nullable(),
+    whatsappUrl: secureOptionalUrl,
+    locations: z
+      .array(
+        z.object({
+          name: z.string().trim().max(100).optional().nullable(),
+          lat: z.number().finite().min(SCZ_BOUNDS.minLat).max(SCZ_BOUNDS.maxLat),
+          lon: z.number().finite().min(SCZ_BOUNDS.minLon).max(SCZ_BOUNDS.maxLon),
+          addressDir: z.string().trim().max(200).optional().nullable(),
+        })
+      )
+      .min(1, 'Agrega al menos una ubicación.')
+      .max(20, 'Un negocio puede registrar como máximo 20 ubicaciones.'),
+  })
+  .transform((value): BusinessSnapshot => ({
+    name: value.name,
+    category: value.category,
+    description: value.description || null,
+    websiteUrl: value.websiteUrl || null,
+    catalogUrl: value.catalogUrl || null,
+    phone: value.phone || null,
+    whatsappUrl: value.whatsappUrl || null,
+    locations: value.locations.map((location) => ({
+      name: location.name || null,
+      lat: location.lat,
+      lon: location.lon,
+      addressDir: location.addressDir || null,
+    })),
+  }));
+
+export const createBusinessSchema = businessSnapshotSchema;
 
 export const updatePlaceSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),

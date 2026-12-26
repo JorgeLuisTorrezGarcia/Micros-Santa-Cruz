@@ -1,14 +1,20 @@
 import { Router } from 'express';
-import { desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import {
   feedback,
+  businesses,
+  businessLocations,
+  businessRevisions,
   placeCategories,
   places,
   transportComplaints,
   users,
 } from '../db/schema.ts';
-import { moderationDecisionSchema } from '../db/validation.ts';
+import {
+  businessSnapshotSchema,
+  moderationDecisionSchema,
+} from '../db/validation.ts';
 import { requireAdmin, requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = Router();
@@ -50,6 +56,67 @@ adminRouter.get('/moderation', async (_req, res) => {
       .where(eq(placeCategories.status, 'pending'))
       .orderBy(desc(placeCategories.createdAt));
 
+    const pendingBusinessRows = await db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        category: businesses.category,
+        description: businesses.description,
+        websiteUrl: businesses.websiteUrl,
+        catalogUrl: businesses.catalogUrl,
+        phone: businesses.phone,
+        whatsappUrl: businesses.whatsappUrl,
+        status: businesses.status,
+        ownerName: users.displayName,
+        ownerEmail: users.email,
+        createdAt: businesses.createdAt,
+      })
+      .from(businesses)
+      .innerJoin(users, eq(businesses.ownerUserId, users.id))
+      .where(eq(businesses.status, 'pending'))
+      .orderBy(desc(businesses.createdAt));
+    const pendingBusinesses = await Promise.all(
+      pendingBusinessRows.map(async (business) => ({
+        ...business,
+        locations: await db
+          .select({
+            name: businessLocations.name,
+            lat: businessLocations.lat,
+            lon: businessLocations.lon,
+            addressDir: businessLocations.addressDir,
+          })
+          .from(businessLocations)
+          .where(eq(businessLocations.businessId, business.id)),
+      }))
+    );
+    const publicBusinesses = await db
+      .select({
+        id: businesses.id,
+        name: businesses.name,
+        category: businesses.category,
+        updatedAt: businesses.updatedAt,
+      })
+      .from(businesses)
+      .where(eq(businesses.status, 'public_approved'))
+      .orderBy(desc(businesses.updatedAt))
+      .limit(100);
+
+    const pendingBusinessRevisions = await db
+      .select({
+        id: businessRevisions.id,
+        businessId: businessRevisions.businessId,
+        businessName: businesses.name,
+        payload: businessRevisions.payload,
+        ownerName: users.displayName,
+        ownerEmail: users.email,
+        createdAt: businessRevisions.createdAt,
+      })
+      .from(businessRevisions)
+      .innerJoin(businesses, eq(businessRevisions.businessId, businesses.id))
+      .innerJoin(users, eq(businesses.ownerUserId, users.id))
+      .where(eq(businessRevisions.status, 'pending'))
+      .orderBy(desc(businessRevisions.createdAt));
+
     const openFeedback = await db
       .select({
         id: feedback.id,
@@ -74,6 +141,9 @@ adminRouter.get('/moderation', async (_req, res) => {
     res.json({
       pendingPlaces,
       pendingCategories,
+      pendingBusinesses,
+      publicBusinesses,
+      pendingBusinessRevisions,
       openFeedback,
       openComplaints,
     });
@@ -127,6 +197,120 @@ adminRouter.patch('/moderation/:entity/:id', async (req, res) => {
         return;
       }
       res.json({ updated });
+      return;
+    }
+
+    if (entity === 'business') {
+      if (
+        parsed.data.status !== 'public_approved' &&
+        parsed.data.status !== 'rejected' &&
+        parsed.data.status !== 'archived'
+      ) {
+        res.status(400).json({ error: 'Estado inválido para negocio.' });
+        return;
+      }
+
+      const [updated] = await db
+        .update(businesses)
+        .set({
+          status: parsed.data.status,
+          moderatedByUserId: req.user!.id,
+          moderationNote: parsed.data.moderationNote ?? null,
+          updatedAt: new Date(),
+        })
+        .where(eq(businesses.id, id))
+        .returning({ id: businesses.id });
+
+      if (!updated) {
+        res.status(404).json({ error: 'Negocio no encontrado.' });
+        return;
+      }
+      res.json({ updated });
+      return;
+    }
+
+    if (entity === 'business_revision') {
+      if (parsed.data.status !== 'approved' && parsed.data.status !== 'rejected') {
+        res.status(400).json({ error: 'Estado inválido para cambios de negocio.' });
+        return;
+      }
+
+      const revisionRows = await db
+        .select()
+        .from(businessRevisions)
+        .where(
+          and(
+            eq(businessRevisions.id, id),
+            eq(businessRevisions.status, 'pending')
+          )
+        )
+        .limit(1);
+      const revision = revisionRows[0];
+      if (!revision) {
+        res.status(404).json({ error: 'No encontramos cambios pendientes para revisar.' });
+        return;
+      }
+
+      if (parsed.data.status === 'rejected') {
+        await db
+          .update(businessRevisions)
+          .set({
+            status: 'rejected',
+            moderationNote: parsed.data.moderationNote ?? null,
+            moderatedByUserId: req.user!.id,
+            reviewedAt: new Date(),
+          })
+          .where(eq(businessRevisions.id, revision.id));
+        res.json({ updated: { id: revision.id } });
+        return;
+      }
+
+      const validatedSnapshot = businessSnapshotSchema.safeParse(revision.payload);
+      if (!validatedSnapshot.success) {
+        res.status(422).json({ error: 'Los cambios guardados no son válidos y no se pueden aprobar.' });
+        return;
+      }
+
+      await db.transaction(async (tx) => {
+        await tx
+          .update(businesses)
+          .set({
+            name: validatedSnapshot.data.name,
+            category: validatedSnapshot.data.category,
+            description: validatedSnapshot.data.description,
+            websiteUrl: validatedSnapshot.data.websiteUrl,
+            catalogUrl: validatedSnapshot.data.catalogUrl,
+            phone: validatedSnapshot.data.phone,
+            whatsappUrl: validatedSnapshot.data.whatsappUrl,
+            moderatedByUserId: req.user!.id,
+            moderationNote: parsed.data.moderationNote ?? null,
+            updatedAt: new Date(),
+          })
+          .where(eq(businesses.id, revision.businessId));
+
+        await tx
+          .delete(businessLocations)
+          .where(eq(businessLocations.businessId, revision.businessId));
+        await tx.insert(businessLocations).values(
+          validatedSnapshot.data.locations.map((location) => ({
+            businessId: revision.businessId,
+            name: location.name,
+            lat: location.lat,
+            lon: location.lon,
+            addressDir: location.addressDir,
+          }))
+        );
+        await tx
+          .update(businessRevisions)
+          .set({
+            status: 'approved',
+            moderationNote: parsed.data.moderationNote ?? null,
+            moderatedByUserId: req.user!.id,
+            reviewedAt: new Date(),
+          })
+          .where(eq(businessRevisions.id, revision.id));
+      });
+      res.json({ updated: { id: revision.id } });
       return;
     }
 
