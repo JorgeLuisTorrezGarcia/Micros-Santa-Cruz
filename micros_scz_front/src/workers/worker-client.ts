@@ -1,20 +1,14 @@
-import type {
-  Coordinates,
-  DatasetStats,
-  NearResult,
-  RouteItem,
-  TripOption,
-} from '../types.ts';
-import { processGeoJson, InitDataPayload } from './route-worker.ts';
-import { calculateTrips } from '../utils/routing.ts';
-import { SpatialRouteIndex } from '../utils/spatial-index.ts';
-import { streetIndex, parseStreetGeoJson } from '../utils/street-index.ts';
-import geojsonvt from 'geojson-vt';
-import vtpbf from 'vt-pbf';
+import type { Coordinates } from '../domain/geo.ts';
+import type { NearResult, TripOption } from '../domain/transit.ts';
+import type { InitDataPayload } from '../domain/routing/route-data.ts';
+import { streetIndex } from '../domain/routing/street-index.ts';
+import { createRouteEngine } from './route-engine.ts';
+import type { PlanRequest, RouteCommand, RouteInput, RouteOutput } from './route-protocol.ts';
 
 interface PendingRequest {
-  resolve: (value: any) => void;
-  reject: (reason: any) => void;
+  retry: () => void;
+  resolve: (value: unknown) => void;
+  reject: (reason: unknown) => void;
 }
 
 class RouteWorkerService {
@@ -22,14 +16,8 @@ class RouteWorkerService {
   private reqIdCounter = 0;
   private pendingRequests = new Map<number, PendingRequest>();
   private isFallbackMode = false;
-
-  // Fallback in-memory state
-  private fallbackSpatialIndex: SpatialRouteIndex = new SpatialRouteIndex();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private fallbackTileIndex: any = null;
-  private fallbackRoutes: RouteItem[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private fallbackGeoJson: any = null;
+  private lastDataset?: InitDataPayload;
+  private local = createRouteEngine(streetIndex);
   private streetsInitPromise: Promise<{ count: number }> | null = null;
   private streetsReady = false;
 
@@ -58,10 +46,7 @@ class RouteWorkerService {
           }
         };
 
-        this.worker.onerror = (err) => {
-          console.warn('Worker error, switching to synchronous in-memory engine:', err);
-          this.isFallbackMode = true;
-        };
+        this.worker.onerror = this.worker.onmessageerror = () => this.switchToFallback();
       } else {
         this.isFallbackMode = true;
       }
@@ -71,118 +56,63 @@ class RouteWorkerService {
     }
   }
 
-  private sendRequest<T>(type: string, payload: any): Promise<T> {
+  private switchToFallback() {
+    if (this.isFallbackMode) return;
+    this.isFallbackMode = true;
+    this.worker?.terminate();
+    this.worker = null;
+    const pending = [...this.pendingRequests.values()];
+    this.pendingRequests.clear();
+    // Rebuild the local route index before replaying requests in submission order.
+    // initStreets already keeps a local street index.
+    const ready = this.lastDataset
+      ? this.executeFallback('INIT_DATA', this.lastDataset)
+      : Promise.resolve();
+    void ready.then(
+      () => pending.forEach(request => request.retry()),
+      error => pending.forEach(request => request.reject(error))
+    );
+  }
+
+  private sendRequest<K extends RouteCommand>(type: K, payload: RouteInput<K>): Promise<RouteOutput<K>> {
     if (this.isFallbackMode || !this.worker) {
-      return this.executeFallback<T>(type, payload);
+      return this.executeFallback(type, payload);
     }
 
     const id = ++this.reqIdCounter;
-    return new Promise<T>((resolve, reject) => {
-      this.pendingRequests.set(id, { resolve, reject });
+    return new Promise<RouteOutput<K>>((resolve, reject) => {
+      this.pendingRequests.set(id, {
+        resolve: data => resolve(data as RouteOutput<K>),
+        reject,
+        retry: () => { void this.executeFallback(type, payload).then(resolve, reject); },
+      });
       try {
         this.worker!.postMessage({ id, type, payload });
-      } catch (err) {
-        this.pendingRequests.delete(id);
-        // Fallback on transfer failure
-        console.warn('Worker postMessage failed, falling back to local thread:', err);
-        this.isFallbackMode = true;
-        this.executeFallback<T>(type, payload).then(resolve).catch(reject);
+      } catch {
+        this.switchToFallback();
       }
     });
   }
 
-  private async executeFallback<T>(type: string, payload: any): Promise<T> {
-    if (type === 'INIT_DATA') {
-      const { routes, stats, geoJson } = processGeoJson(payload);
-      this.fallbackRoutes = routes;
-      this.fallbackSpatialIndex = new SpatialRouteIndex();
-      this.fallbackSpatialIndex.buildIndex(routes);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      this.fallbackTileIndex = new (geojsonvt as any)(geoJson, {
-        maxZoom: 16,
-        indexMaxZoom: 14,
-        tolerance: 3,
-        extent: 4096,
-        buffer: 64,
-      });
-      this.fallbackGeoJson = geoJson;
-
-      const summary = routes.map((r) => ({
-        id: r.id,
-        label: r.label,
-        direction: r.direction,
-        directionLabel: r.directionLabel,
-        color: r.color,
-        totalDistanceMeters: r.totalDistanceMeters,
-        bbox: r.bbox,
-      }));
-
-      return {
-        routes: summary,
-        stats,
-        geoJson,
-      } as T;
-    }
-
-    if (type === 'INIT_STREETS') {
-      const { geoJsonObject } = payload;
-      if (!streetIndex.loaded) {
-        const segments = parseStreetGeoJson(geoJsonObject);
-        streetIndex.buildIndex(segments);
-      }
-      return { count: streetIndex.count } as T;
-    }
-
-    if (type === 'QUERY_NEAR') {
-      const { point, radiusMeters } = payload;
-      const results = this.fallbackSpatialIndex.findRoutesNearPoint(point, radiusMeters);
-      return { results } as T;
-    }
-
-    if (type === 'QUERY_PLAN') {
-      const { pointA, pointB, searchRadiusMeters, maxTransferMeters, enforceDirection } =
-        payload;
-      const trips = calculateTrips({
-        pointA,
-        pointB,
-        spatialIndex: this.fallbackSpatialIndex,
-        streetIndex,
-        searchRadiusMeters,
-        maxTransferMeters,
-        enforceDirection,
-      });
-      return { trips } as T;
-    }
-
-    if (type === 'GET_TILE') {
-      const { z, x, y } = payload;
-      if (!this.fallbackTileIndex) return { buffer: null } as T;
-      const tile = this.fallbackTileIndex.getTile(z, x, y);
-      if (!tile) return { buffer: null } as T;
-      const pbfBuffer = vtpbf.fromGeojsonVt({ routes: tile });
-      return { buffer: pbfBuffer.buffer } as T;
-    }
-
-    throw new Error(`Unknown request type: ${type}`);
+  private async executeFallback<K extends RouteCommand>(
+    type: K, payload: RouteInput<K>
+  ): Promise<RouteOutput<K>> {
+    // initStreets keeps the local graph ready even when requests run on a worker.
+    if (type === 'INIT_STREETS') return { count: streetIndex.count } as RouteOutput<K>;
+    return this.local[type](payload);
   }
 
-  public async initData(payload: InitDataPayload): Promise<{
-    stats: DatasetStats;
-    routes: RouteItem[];
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    geoJson: any;
-  }> {
-    const res = await this.sendRequest<any>('INIT_DATA', payload);
+  public async initData(payload: InitDataPayload) {
+    const res = await this.sendRequest('INIT_DATA', payload);
+    this.lastDataset = payload;
     return res;
   }
 
-  public async initStreets(geoJsonObject: any): Promise<{ count: number }> {
+  public async initStreets(geoJsonObject: GeoJSON.FeatureCollection): Promise<{ count: number }> {
     this.streetsReady = false;
     const promise = (async () => {
-      // Build local thread topological street graph (used in fallback or main-thread queries)
-      const segs = parseStreetGeoJson(geoJsonObject);
-      streetIndex.buildIndex(segs);
-      const res = await this.sendRequest<{ count: number }>('INIT_STREETS', { geoJsonObject });
+      this.local.INIT_STREETS({ geoJsonObject });
+      const res = await this.sendRequest('INIT_STREETS', { geoJsonObject });
       this.streetsReady = true;
       return res;
     })();
@@ -191,29 +121,23 @@ class RouteWorkerService {
   }
 
   public async queryNear(point: Coordinates, radiusMeters: number): Promise<NearResult[]> {
-    const res = await this.sendRequest<{ results: NearResult[] }>('QUERY_NEAR', {
+    const res = await this.sendRequest('QUERY_NEAR', {
       point,
       radiusMeters,
     });
     return res.results || [];
   }
 
-  public async queryPlan(options: {
-    pointA: Coordinates;
-    pointB: Coordinates;
-    searchRadiusMeters: number;
-    maxTransferMeters: number;
-    enforceDirection: boolean;
-  }): Promise<TripOption[]> {
+  public async queryPlan(options: PlanRequest): Promise<TripOption[]> {
     if (this.streetsInitPromise && !this.streetsReady) {
       await this.streetsInitPromise.catch(() => undefined);
     }
-    const res = await this.sendRequest<{ trips: TripOption[] }>('QUERY_PLAN', options);
+    const res = await this.sendRequest('QUERY_PLAN', options);
     return res.trips || [];
   }
 
   public async getTile(z: number, x: number, y: number): Promise<ArrayBuffer | null> {
-    const res = await this.sendRequest<{ buffer: ArrayBuffer | null }>('GET_TILE', {
+    const res = await this.sendRequest('GET_TILE', {
       z,
       x,
       y,
