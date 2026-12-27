@@ -104,16 +104,16 @@ La aplicación procesa un archivo GeoJSON de forma fluida en el navegador median
 La API queda en `http://localhost:4000` y la aplicación estática en `http://localhost:3000`. El frontend continúa sirviendo los datos offline desde `public/data/`.
 
 ### Scripts disponibles
-- Frontend: `npm run dev`, `npm run build`, `npm run preview` y `npm run lint`.
+- En el [frontend](./micros_scz_front/README.md) están disponibles `npm run dev`, `npm run build`, `npm run preview`, `npm run lint` y `npm test`.
 - Backend: `npm run dev`, `npm run build && npm start` (producción), `npm run typecheck`, `npm test`, `npm run db:generate`, `npm run db:migrate` (migraciones versionadas, incluido producción) y `npm run db:push` (desarrollo).
 
 ---
 
 ## 🛠️ Guía para Desarrolladores: Animación 3D de Navegación y Exportación de Video
 
-La guía técnica de implementación vigente, parámetros de cámara y modelo, opciones de exportación y propuesta para una futura función publicitaria está en [documentacion-rendimiento-3d.md](./documentacion-rendimiento-3d.md). El contenido técnico histórico que sigue se conserva como referencia, pero puede describir valores anteriores al modelo GLB actual.
+La [guía del frontend](./micros_scz_front/README.md) describe la organización de las vistas, el mapa y el motor de rutas. El código de reproducción y exportación está en [features/animation](./micros_scz_front/src/features/animation/).
 
-> Para cambiar parámetros o sustituir el modelo, sigue la guía enlazada arriba; no uses los ejemplos antiguos de escala, luces o carga GLTF de esta sección.
+> Algunos ejemplos históricos de escala, luces y carga GLTF que siguen son anteriores a los modelos GLB actuales. Consulta [three-bus-layer.ts](./micros_scz_front/src/features/animation/three-bus-layer.ts) para ver la implementación vigente.
 
 ### 📐 Arquitectura de la Feature
 
@@ -150,46 +150,19 @@ La guía técnica de implementación vigente, parámetros de cámara y modelo, o
 
 ### ⏱️ 1. Dónde cambiar la duración del tiempo del video
 
-La duración de la animación se controla en dos lugares específicos del código:
+El modal [NavigationAnimationModal.tsx](./micros_scz_front/src/features/animation/NavigationAnimationModal.tsx) crea la trayectoria con `new RouteAnimationTrajectory(trip, 14)`. El segundo argumento expresa la duración solicitada en segundos. La clase [RouteAnimationTrajectory](./micros_scz_front/src/features/animation/animation-trajectory.ts) usa `DEFAULT_DURATION_SECONDS` cuando se omite ese argumento.
 
-1. **Duración por defecto en la clase de trayectoria**:
-   - **Archivo**: `src/utils/animation-trajectory.ts`
-   - **Líneas ~68 y ~70**:
-     ```ts
-     export class RouteAnimationTrajectory {
-       public waypoints: TrajectoryWaypoint[] = [];
-       public totalDistanceMeters = 0;
-       // Cambiar aquí el valor por defecto en segundos (ej. 10, 15, 20):
-       public totalDurationSeconds = 14; 
-
-       constructor(trip: TripOption, desiredDurationSeconds = 14) {
-         this.totalDurationSeconds = desiredDurationSeconds;
-         this.buildTrajectory(trip);
-       }
-     ```
-
-2. **Instanciación en el Modal de Animación**:
-   - **Archivo**: `src/components/NavigationAnimationModal.tsx`
-   - **Línea ~76**:
-     ```ts
-     const trajectory = useMemo(() => {
-       if (!trip) return null;
-       // Cambiar el segundo argumento (14) por la duración deseada en segundos:
-       return new RouteAnimationTrajectory(trip, 14); 
-     }, [trip]);
-     ```
-
-> **Nota técnica**: Al exportar a video a 30 FPS, un video de 14 segundos genera exactamente `14 * 30 = 420` fotogramas grabados cuadro a cuadro. Si cambias el tiempo a 20 segundos, el grabador capturará automáticamente 600 fotogramas manteniendo la fluidez constante.
+[usePlayback.ts](./micros_scz_front/src/features/animation/usePlayback.ts) controla la reproducción. [useVideoExport.ts](./micros_scz_front/src/features/animation/useVideoExport.ts) coordina la exportación y [navigation-video-recorder.ts](./micros_scz_front/src/features/animation/navigation-video-recorder.ts) prepara los fotogramas del video.
 
 ---
 
 ### 🚌 2. Cómo cambiar o personalizar el modelo del microbús
 
-El modelo 3D del microbús se encuentra en `src/utils/three-bus-layer.ts`. Puedes personalizarlo modificando sus proporciones procedurales o reemplazándolo por un archivo 3D externo:
+El modelo 3D del microbús se encuentra en `src/features/animation/three-bus-layer.ts`. Puedes personalizarlo modificando sus proporciones procedurales o reemplazándolo por un archivo 3D externo:
 
 #### A. Modificar dimensiones y piezas del modelo procedural actual
 
-En el método `buildBusModel()` de `src/utils/three-bus-layer.ts`:
+En el método `buildBusModel()` de `src/features/animation/three-bus-layer.ts`:
 
 - **Dimensiones base del chasis (en metros)**:
   ```ts
@@ -239,7 +212,7 @@ Si deseas utilizar un modelo 3D descargado (por ejemplo un archivo `micro.glb` e
 
 #### C. Personalizar el avatar de la persona caminando
 
-- **Archivo**: `src/utils/three-bus-layer.ts` $\to$ método `buildPedestrianModel()`.
+- **Archivo**: `src/features/animation/three-bus-layer.ts` $\to$ método `buildPedestrianModel()`.
 - Contiene los sub-componentes: `legGeo` (piernas en zancada), `jacketMat` (chamarra reactiva al color de la ruta), `head` (cabeza y gorra estilizada), `pack` (mochila trasera) y `ring` (aura brillante en el asfalto).
 
 ---
@@ -247,25 +220,25 @@ Si deseas utilizar un modelo 3D descargado (por ejemplo un archivo `micro.glb` e
 ### 💧 3. Dónde personalizar la marca de agua y los textos del video
 
 - **Texto por defecto de la marca de agua**:
-  - En `src/components/NavigationAnimationModal.tsx`:
+  - En `src/features/animation/NavigationAnimationModal.tsx`:
     ```ts
-    watermarkText="SIMU · Recorrido Oficial"
+    watermarkText="SIMU"
     ```
 - **Renderizado del HUD en el video exportado**:
-  - En `src/utils/navigation-video-recorder.ts`: función `renderHUDOnCanvas()`. Aquí se define la tipografía, el logo badge `SCZ`, los colores del fondo traslúcido y la píldora superior con el nombre de la línea e instrucciones de viaje.
+  - En `src/features/animation/navigation-video-recorder.ts`: función `renderHUDOnCanvas()`. Aquí se define la tipografía, el logo badge `SCZ`, los colores del fondo traslúcido y la píldora superior con el nombre de la línea e instrucciones de viaje.
 
 ---
 
 ### 📲 4. Compatibilidad Universal y Calidad Gráfica (1080p)
 
 - **Codificación MP4 H.264 Real (Fast-Start)**:
-  - En `src/utils/navigation-video-recorder.ts`, la grabación utiliza la API nativa de **WebCodecs (`VideoEncoder`)** combinada con **`mp4-muxer`**.
+  - En `src/features/animation/navigation-video-recorder.ts`, la grabación utiliza la API nativa de **WebCodecs (`VideoEncoder`)** combinada con **`mp4-muxer`**.
   - Empaqueta el video con el códec H.264 (`avc1.4d002a`) y ubica el átomo de índice `moov` al principio del archivo (`fastStart: 'in-memory'`).
   - Esto elimina por completo el error *"formato de archivo no compatible"* en **WhatsApp**, permitiendo reproducir y compartir el video directamente en chats individuales, grupos y estados, además de importarlo en **CapCut**, **TikTok** e **Instagram**.
 - **Super-Sampling Full HD (1080p)**:
   - Selector en el modal entre **1080p** (1080×1920 en vertical, 1920×1080 en horizontal a 14 Mbps) y **720p**.
 - **Edificios 3D Volumétricos**:
-  - Capa de extrusión 3D en `NavigationMapCanvas.tsx` que levanta los edificios de la ciudad según su altura real de OpenStreetMap.
+  - Capa de extrusión 3D en `src/features/animation/navigation-layers.ts` que levanta los edificios de la ciudad según su altura real de OpenStreetMap.
 - **Sombras Suaves y Haz de Luz**:
   - Three.js configurado con `THREE.PCFSoftShadowMap` y luz direccional con proyección de sombras sobre la calzada, además de un haz cálido proyectado por los faros delanteros.
 
