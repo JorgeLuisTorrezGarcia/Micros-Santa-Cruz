@@ -87,11 +87,7 @@ export function useVideoExport(
       const finalFilename = `recorrido-scz-${lineName}.${result.format}`;
       downloadVideoBlob(result.blob, finalFilename);
 
-      setToastNotification(
-        result.isWhatsAppReady
-          ? '¡Tu video está listo para compartir por WhatsApp, CapCut, TikTok e Instagram!'
-          : '¡Tu video se descargó y está listo para compartir!'
-      );
+      setToastNotification('Video descargado. Revisa las ubicaciones antes de compartirlo.');
     } catch (err) {
       if (signal.aborted) return;
       console.error('Error al exportar video:', err);

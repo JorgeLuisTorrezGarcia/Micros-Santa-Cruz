@@ -108,6 +108,36 @@ li + li {
   background: #ecfdf5;
 }
 
+.legal-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #dce5e1;
+}
+
+.legal-index a {
+  padding: 7px 0;
+  font-size: 0.92rem;
+}
+
+.legal-content {
+  overflow-wrap: anywhere;
+}
+
+.legal-content h2 {
+  scroll-margin-top: 16px;
+}
+
+.legal-content :target {
+  color: #047857;
+}
+
+a:focus-visible {
+  outline: 3px solid #10b981;
+  outline-offset: 3px;
+}
+
 .legal-footer {
   padding: 22px 16px;
   border-top: 1px solid #dce5e1;

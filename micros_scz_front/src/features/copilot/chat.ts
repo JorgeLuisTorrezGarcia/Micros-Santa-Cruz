@@ -9,6 +9,7 @@ export interface AgentChatMessage {
   role: 'user' | 'model';
   content: string;
   timestamp: number;
+  onlineSession?: symbol | null;
   functionCalls?: AgentFunctionCall[];
   actionExecuted?: boolean;
 }

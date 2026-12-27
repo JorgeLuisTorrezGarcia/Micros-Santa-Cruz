@@ -1,7 +1,7 @@
 import type { BusinessSearchResult } from '../../domain/businesses.ts';
 import type { POIItem } from '../../domain/places.ts';
 import type { AgentChatMessage, AgentFunctionCall } from './chat.ts';
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { sendAgentMessage } from './agentService.ts';
 import { Sparkles, RotateCcw } from 'lucide-react';
 import { useCopilotChat } from './CopilotChatContext.tsx';
@@ -49,7 +49,9 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
     setInputText,
     isLoading,
     setIsLoading,
+    geminiAvailable,
   } = useCopilotChat();
+  const [onlineSession, setOnlineSession] = useState<symbol | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { isListening, speechStatus, speechError, stopListening, startListening, shouldListenRef } =
     useDictation(inputText, setInputText);
@@ -102,6 +104,7 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
       id: userMessageId,
       role: 'user',
       content: text,
+      onlineSession,
       timestamp: Date.now(),
     };
 
@@ -110,13 +113,14 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
     setIsLoading(true);
 
     try {
-      const response = await sendAgentMessage(text, messages, pois);
+      const response = await sendAgentMessage(text, messages, pois, onlineSession);
 
       const botMessageId = `bot-${Date.now()}`;
       const botMessage: AgentChatMessage = {
         id: botMessageId,
         role: 'model',
         content: response.reply,
+        onlineSession,
         timestamp: Date.now(),
         functionCalls: response.functionCalls,
         actionExecuted: false,
@@ -262,6 +266,20 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
         </div>
       )}
 
+      <div className="text-[11px] leading-snug text-slate-400">
+        {geminiAvailable && (
+          <label className="mb-1 flex cursor-pointer items-start gap-2 text-slate-200">
+            <input type="checkbox" className="size-4 shrink-0 accent-emerald-500" disabled={isLoading}
+              checked={onlineSession !== null}
+              onChange={event => setOnlineSession(event.target.checked ? Symbol() : null)} />
+            Tengo 18 años o más y acepto enviar a Gemini cada consulta y hasta seis mensajes
+            previos de esta sesión con IA.
+          </label>
+        )}
+        {onlineSession === null ? 'Modo local.' : 'Gemini activo.'} Evita datos personales y verifica el destino.{' '}
+        <a href="/politica-de-privacidad.html#copiloto" target="_blank" rel="noopener noreferrer"
+          className="text-emerald-300 underline">Voz y privacidad</a>
+      </div>
       <ChatComposer
         inputText={inputText}
         setInputText={setInputText}

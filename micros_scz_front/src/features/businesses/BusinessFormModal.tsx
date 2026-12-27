@@ -11,6 +11,7 @@ import { getUserFriendlyError } from '../../api/apiClient.ts';
 import { createDraft, toPayload, withPickedLocation } from './businessDraft.ts';
 import { BusinessDetails } from './BusinessDetails.tsx';
 import { inputClass } from './formStyles.ts';
+import { PublicationConsent } from '../../shared/ui/PublicationConsent.tsx';
 
 interface BusinessFormModalProps {
   business: BusinessOwnerItem | null;
@@ -142,7 +143,8 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
               </p>
             )}
             <p className="rounded-lg border border-sky-900/70 bg-sky-950/40 px-3 py-2 text-[10px] leading-relaxed text-sky-200">
-              La ficha y sus productos o servicios serán públicos solo si administración aprueba el negocio. La información describe lo que ofreces; no confirma disponibilidad actual.
+              La ficha se publica tras su aprobación. Si ya está publicada, la versión anterior
+              puede seguir visible durante la revisión. Evita incluir datos personales que quieras mantener privados.
             </p>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -243,6 +245,7 @@ export const BusinessFormModal: React.FC<BusinessFormModalProps> = ({
               nextRow={nextRow}
               handlePickCoordinates={handlePickCoordinates}
             />
+            <PublicationConsent business />
           </div>
 
           <footer className="flex flex-none justify-end gap-2 border-t border-slate-800 px-4 py-3">

@@ -11,14 +11,16 @@ export interface AgentChatResponse {
 }
 
 /**
- * Sends a message to the backend agent and uses the local parser when it is unavailable.
+ * Local commands stay on device. Only include history from this opt-in session.
  */
 export async function sendAgentMessage(
   message: string,
   history: AgentChatMessage[],
-  places: POIItem[]
+  places: POIItem[],
+  onlineSession: symbol | null = null
 ): Promise<AgentChatResponse> {
-  const formattedHistory = history.filter(item => item.content.trim()).slice(-6).map((item) => ({
+  if (onlineSession === null) return parseAgentMessageLocally(message, places);
+  const formattedHistory = history.filter(item => item.onlineSession === onlineSession && item.content.trim()).slice(-6).map((item) => ({
     role: item.role,
     content: item.content.slice(0, 2000),
   }));

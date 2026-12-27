@@ -122,7 +122,6 @@ export function TransportComplaintModal({
       await submitTransportComplaint(payload);
       setShareText(buildComplaintShareText(payload));
       setSubmitted(true);
-      setIsShareDialogOpen(true);
     } catch (error: unknown) {
       console.error('No se pudo enviar la denuncia de transporte:', error);
       setErrorMessage(
@@ -155,7 +154,7 @@ export function TransportComplaintModal({
               id="transport-complaint-title"
               className="text-sm font-bold text-slate-100"
             >
-              Denunciar un incidente
+              Reporte de transporte
             </h2>
           </div>
           <button
@@ -169,14 +168,13 @@ export function TransportComplaintModal({
         </header>
 
         {submitted ? (
-          <div className="p-8 text-center space-y-3">
+          <div className="overflow-y-auto p-6 text-center space-y-3">
             <CheckCircle2 className="w-11 h-11 text-emerald-400 mx-auto" />
             <p className="text-sm font-semibold text-slate-100">
               Recibimos tu reporte
             </p>
             <p className="text-xs text-slate-400">
-              Se guardó de forma privada para revisión. El envío no significa
-              que el incidente ya haya sido verificado.
+              Se guardó de forma privada para revisión. Compartirlo fuera de SIMU es opcional.
             </p>
             <div className="flex flex-wrap justify-center gap-2 pt-1">
               <button
@@ -185,7 +183,7 @@ export function TransportComplaintModal({
                 className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition min-h-[44px] inline-flex items-center gap-2"
               >
                 <Share2 className="h-4 w-4" />
-                Publicar mi denuncia
+                Preparar texto para compartir
               </button>
               <button
                 type="button"
@@ -260,9 +258,11 @@ export function TransportComplaintModal({
               </p>
             )}
 
-            <p className="text-[10px] leading-relaxed text-slate-500">
-              Tu reporte será privado y solo podrá revisarlo personal autorizado.
-              Enviarlo no confirma que la situación haya sido verificada.
+            <p className="text-xs leading-relaxed text-slate-300">
+              La administración recibirá tu reporte en privado. Enviarlo a SIMU no verifica los
+              hechos ni equivale a una denuncia formal ante las autoridades.{' '}
+              <a href="/politica-de-privacidad.html#reportes" className="text-emerald-300 underline"
+                target="_blank" rel="noopener noreferrer">Cómo tratamos el reporte</a>
             </p>
 
             <div className="border-t border-slate-800 pt-3">
@@ -282,7 +282,7 @@ export function TransportComplaintModal({
                 disabled={isSubmitting}
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-xs font-semibold text-white transition min-h-[40px]"
               >
-                {isSubmitting ? 'Enviando…' : 'Enviar denuncia'}
+                {isSubmitting ? 'Enviando…' : details.category === 'buen_servicio' ? 'Enviar reconocimiento' : 'Enviar denuncia'}
               </button>
             </div>
           </form>

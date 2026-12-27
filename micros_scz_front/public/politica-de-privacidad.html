@@ -20,219 +20,199 @@
     </header>
 
     <main class="legal-content">
-      <h1>Política de Privacidad</h1>
-      <p class="legal-updated">Última actualización: 13 de diciembre de 2026</p>
-
-      <p>
-        Esta política explica cómo SIMU trata la información cuando utilizas el
-        mapa, inicias sesión con Google, guardas favoritos, propones lugares o
-        envías reportes. La ubicación es opcional: puedes denegar el permiso y
-        fijar puntos manualmente en el mapa.
-      </p>
+      <h1>Política de privacidad</h1>
+      <p class="legal-updated">Última actualización · <time datetime="2026-12-27">27 de diciembre de 2026</time></p>
 
       <div class="legal-notice">
-        <strong>En resumen:</strong> Google nos proporciona los datos básicos de
-        identidad descritos abajo. SIMU solo obtiene la ubicación del dispositivo
-        cuando activas una función que la necesita; algunas acciones que tú
-        envías, como guardar una ruta favorita o proponer un lugar, pueden guardar
-        coordenadas en nuestros sistemas.
+        <strong>Lo esencial</strong>
+        <ul>
+          <li>Puedes consultar rutas sin iniciar sesión y elegir puntos en el mapa sin activar el GPS.</li>
+          <li>Iniciar sesión con Google no te suscribe a correos de novedades. <a href="#correos">Tú decides si los recibes</a>.</li>
+          <li>Un lugar privado queda fuera del mapa público. Una propuesta pública o una ficha de negocio aprobada puede mostrar su dirección y ubicación exacta a cualquier persona.</li>
+        </ul>
       </div>
 
-      <h2>1. Responsable y contacto</h2>
+      <nav class="legal-index" aria-label="Secciones de privacidad">
+        <a href="#cuenta">Cuenta</a>
+        <a href="#correos">Correos</a>
+        <a href="#ubicacion">Ubicación</a>
+        <a href="#publicaciones">Datos públicos</a>
+        <a href="#copiloto">Copiloto</a>
+        <a href="#reportes">Reportes</a>
+        <a href="#proveedores">Proveedores</a>
+        <a href="#derechos">Tus derechos</a>
+      </nav>
+
+      <h2 id="contacto">1. Quién administra SIMU</h2>
       <p>
-        SIMU es un proyecto de información y navegación de transporte urbano.
-        Para consultas sobre esta política o solicitudes relativas a tus datos,
-        abre en la aplicación <strong>Enviar comentarios</strong>, selecciona
-        «Aplicación general» y «Sugerencia de mejora», y describe la solicitud.
-        Para que podamos localizar tu cuenta, incluye el correo de Google
-        asociado; no incluyas contraseñas, códigos de acceso ni otra información
-        sensible.
+        SIMU es un proyecto independiente de información sobre transporte urbano de Santa Cruz de la Sierra, Bolivia.
+        La persona que administra SIMU se encarga de atender las consultas y solicitudes sobre tus datos.
       </p>
       <p>
-        Las solicitudes se revisan manualmente. Actualmente no existe una opción
-        de eliminación completa de cuenta desde la aplicación; puedes solicitarla
-        por ese canal. La eliminación de una cuenta también requiere revisar los
-        registros asociados y las obligaciones aplicables.
+        Puedes contactar con la administración mediante <strong>Enviar comentarios</strong> en el menú móvil o
+        <strong>Feedback</strong> en la computadora. Elige «Aplicación general» y «Sugerencia de mejora».
+        También puedes hacerlo sin iniciar sesión. <a href="#derechos">Cómo solicitar acceso, corrección o eliminación</a>.
       </p>
 
-      <h2>2. Datos que recibimos de Google</h2>
+      <h2 id="cuenta">2. Cuenta de Google y sesión</h2>
       <p>
-        Si eliges «Iniciar sesión con Google», Google Identity Services entrega
-        una credencial de identidad que el servidor valida. El perfil utilizado
-        por SIMU contiene:
+        Si eliges continuar con Google, SIMU verifica la credencial de Google y guarda tu correo verificado,
+        tu nombre para mostrar, la dirección de tu foto de perfil si existe y un identificador de Google.
+        Si falta el nombre, usamos la parte del correo anterior a la arroba. También guardamos un identificador
+        interno, el rol de la cuenta y las fechas de creación y actualización.
+      </p>
+      <p>
+        Usamos estos datos para reconocerte, sincronizar favoritos, gestionar aportes y proteger tu cuenta.
+        No recibimos tu contraseña ni solicitamos acceso a los mensajes de Gmail, contactos, Drive o calendario.
+        No guardamos la credencial de Google como parte de tu perfil.
+      </p>
+      <p>
+        Una cookie propia mantiene la sesión hasta siete días. En producción se transmite por HTTPS y está
+        protegida con HttpOnly y Secure. Al cerrar sesión se retira esa cookie del navegador.
+        Puedes seguir usando el mapa sin cuenta.
+      </p>
+
+      <h2 id="correos">3. Cuándo podemos escribirte</h2>
+      <p>
+        <strong>Mensajes de servicio.</strong> Podemos usar el correo de tu cuenta de Google para responder a tus
+        solicitudes, verificar que una petición sobre tus datos es tuya y comunicarte asuntos necesarios de
+        seguridad o gestión de tu cuenta y tus aportes.
+      </p>
+      <p>
+        <strong>Sugerencias y novedades opcionales.</strong> Solo si eliges «Quiero recibir novedades» en
+        <strong>Tu cuenta</strong>, autorizas a SIMU a enviarte al correo de Google sugerencias de uso,
+        actualizaciones del servicio, mejoras y avisos de nuevas funciones. Guardamos la cuenta y el correo
+        autorizados, la fecha de aceptación y la versión del aviso. Esta opción empieza desactivada,
+        también para cuentas existentes.
+      </p>
+      <p>
+        Para retirar el permiso, abre <strong>Tu cuenta</strong> y elige <strong>Dejar de recibir novedades</strong>.
+        Eliminaremos tu suscripción. Si no puedes acceder, <a href="#contacto">contáctanos</a>.
+        Tu decisión no afecta al acceso a SIMU ni a los mensajes necesarios para atender tu cuenta.
+        Este permiso no incluye publicidad de terceros. No vendemos los datos de tu perfil de Google
+        ni los usamos para personalizar publicidad.
+      </p>
+
+      <h2 id="ubicacion">4. Ubicación, favoritos y videos</h2>
+      <p>
+        Solo pedimos la ubicación al navegador cuando activas una función que la necesita. Puedes denegar
+        el permiso, revocarlo en el navegador o seleccionar puntos manualmente.
+        El cálculo de rutas, el seguimiento en el mapa y la alarma de bajada se ejecutan en tu dispositivo.
+        El seguimiento por sí solo no envía a SIMU un historial de movimientos.
       </p>
       <ul>
-        <li>Tu nombre para mostrar, o una alternativa derivada del correo si Google no lo proporciona.</li>
-        <li>Tu dirección de correo electrónico.</li>
-        <li>La URL de tu foto de perfil, si está disponible.</li>
-        <li>Un identificador único de cuenta de Google, para reconocer la misma cuenta en futuros accesos.</li>
+        <li>Al guardar un favorito podemos registrar la línea, el título, el resumen del viaje, los nombres de origen y destino y sus coordenadas.</li>
+        <li>Al enviar un lugar, un negocio o un reporte con ubicación, se guardan las coordenadas que confirmes, aunque hayas marcado el punto manualmente.</li>
+        <li>Los proveedores de mapas reciben solicitudes correspondientes a la zona visible y datos técnicos de la conexión.</li>
+        <li>La animación y la exportación de video se procesan en tu dispositivo. El video puede revelar el recorrido y puntos que permitan deducir dónde vives o trabajas. Revísalo antes de compartirlo.</li>
       </ul>
+
+      <h2 id="publicaciones">5. Qué información puede hacerse pública</h2>
       <p>
-        Guardamos esos datos de perfil, junto con un identificador interno, el
-        tipo de cuenta y las fechas de creación y actualización. El servidor no
-        conserva la credencial de Google como dato de perfil. El inicio de sesión
-        utiliza una cookie de sesión propia, protegida con HttpOnly y Secure en
-        producción, con una duración máxima de siete días; puedes cerrar sesión
-        para invalidarla desde tu navegador.
+        <strong>Lugares privados.</strong> Si eliges «Privado», el lugar se asocia a tu cuenta y no se publica.
+        La administración puede tratar los datos cuando sea necesario para prestar el servicio.
+        Si propones una categoría nueva, su nombre puede aprobarse por separado y pasar al catálogo público.
       </p>
       <p>
-        El inicio de sesión está destinado a identificar tu cuenta para guardar
-        favoritos y administrar aportes. No solicitamos acceso a Gmail, Drive,
-        contactos ni calendario.
+        <strong>Lugares para la comunidad.</strong> Si eliges «Proponer público» y envías la propuesta,
+        autorizas la publicación, tras su aprobación, del nombre, categoría, descripción, dirección y coordenadas.
+        Las personas que consulten el mapa podrán ver esta información incluso sin iniciar sesión.
+      </p>
+      <p>
+        <strong>Mi negocio.</strong> Al enviar una ficha para revisión autorizas que, una vez aprobada,
+        se publiquen el nombre comercial, categoría, descripción, teléfono, sitio web, nombres de sucursales,
+        direcciones, coordenadas, productos, servicios y etiquetas que incluyas. Guardamos la relación con tu
+        cuenta y los cambios propuestos para gestionar la ficha y su revisión. Mientras se revisan cambios,
+        la versión anterior puede seguir visible.
+      </p>
+      <p>
+        El correo con el que inicias sesión no se añade automáticamente a una ficha pública.
+        Revisa especialmente el teléfono y la ubicación si trabajas desde tu casa.
+        <strong>Quien envía los datos responde por su veracidad y por tener permiso para publicarlos.</strong>
+        La moderación de SIMU no certifica su autenticidad, exactitud ni vigencia.
+        Consulta las <a href="/condiciones-del-servicio.html#aportes">condiciones para publicar</a>.
       </p>
 
-      <h2>3. Ubicación y permisos del dispositivo</h2>
+      <h2 id="copiloto">6. Copiloto y dictado por voz</h2>
       <p>
-        El navegador solicita tu permiso antes de entregar coordenadas. SIMU
-        utiliza la ubicación cuando tú activas una función como buscar micros
-        cercanos, fijar un punto de partida o destino, seguir tu ubicación en el
-        mapa o activar una alarma de proximidad. Puedes denegar o revocar el
-        permiso en los ajustes del navegador y usar puntos elegidos manualmente.
+        Cuando se usa el servicio en línea, SIMU envía al servidor tu consulta y hasta seis mensajes
+        anteriores de la conversación para interpretar lo que pides. Si está habilitado, Google Gemini
+        puede procesar ese texto. El chat también dispone de respuestas basadas en reglas locales.
+        Una búsqueda de negocios puede consultar al servidor con los términos de búsqueda.
       </p>
       <p>
-        La ubicación en vivo para el mapa y las alarmas se procesa en el
-        dispositivo mientras la función está activa; no se envía por sí sola a
-        SIMU como un historial de movimientos. Sin embargo, las coordenadas sí
-        pueden enviarse y guardarse cuando forman parte de una acción que
-        confirmas:
+        Evita escribir nombres completos, números personales, domicilios exactos y datos sensibles.
+        El tratamiento de las consultas por Google depende de la modalidad contratada. En la modalidad
+        gratuita Google puede usar contenido para mejorar sus productos y someterlo a revisión humana.
+        Reiniciar el chat limpia la conversación de la interfaz y no borra los datos ya procesados por proveedores.
+      </p>
+      <p>
+        El dictado es opcional y requiere permiso de micrófono. Según el navegador, el audio puede
+        procesarse en un servicio externo de reconocimiento de voz. SIMU utiliza la transcripción para
+        preparar tu consulta y no guarda grabaciones de voz en su base de datos.
+      </p>
+
+      <h2 id="reportes">7. Comentarios y reportes de transporte</h2>
+      <p>
+        Los comentarios, su categoría, referencia y calificación se envían a la administración.
+        Pueden asociarse a tu cuenta si tienes sesión. Si escribes un correo u otro dato en el texto,
+        ese dato pasa a formar parte del comentario.
+      </p>
+      <p>
+        Los reportes se guardan para revisión privada. Pueden incluir línea, interno, motivo, sentido,
+        fecha, hora, zona horaria, descripción, referencia de parada, tarifa y, si la agregas,
+        ubicación y precisión aproximada. Evita identificar a otras personas.
+      </p>
+      <p>
+        Enviar un reporte a SIMU no lo publica. Si eliges compartirlo, puedes editar el texto antes
+        de enviarlo a otra aplicación. Al abrir un servicio externo para compartir, ese servicio podría
+        recibir el texto incluso si después cancelas la publicación.
+      </p>
+
+      <h2 id="proveedores">8. Servicios externos y datos técnicos</h2>
+      <p>
+        Utilizamos proveedores que pueden procesar datos fuera de Bolivia según la infraestructura
+        contratada. Pueden recibir tu dirección IP, información del navegador y datos de las solicitudes
+        para entregar el servicio, detectar errores y limitar abusos.
       </p>
       <ul>
-        <li>
-          Al proponer un lugar, se guardan las coordenadas del lugar, su nombre,
-          categoría y los detalles que añadas. Un lugar puede ser privado o
-          proponerse para publicación comunitaria.
-        </li>
-        <li>
-          Al guardar un viaje favorito, pueden guardarse los nombres y
-          coordenadas de origen y destino.
-        </li>
-        <li>
-          Al enviar un reporte de transporte, puedes incluir opcionalmente
-          coordenadas y precisión aproximada junto con los datos del reporte.
-        </li>
+        <li><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> sirve la aplicación, <a href="https://render.com/privacy">Render</a> aloja el servidor y <a href="https://neon.com/privacy-policy">Neon</a> aloja la base de datos de cuentas y registros.</li>
+        <li><a href="https://policies.google.com/privacy">Google</a> proporciona el inicio de sesión y las tipografías. La integración de IA está sujeta a las <a href="https://ai.google.dev/gemini-api/terms">condiciones de Gemini API</a>.</li>
+        <li><a href="https://openfreemap.org/">OpenFreeMap</a> y <a href="https://carto.com/privacy/">CARTO</a> proporcionan mapas según el estilo elegido. <a href="https://unpkg.com/">UNPKG</a> sirve recursos visuales del mapa.</li>
       </ul>
       <p>
-        Los proveedores de mapas pueden recibir solicitudes de mapas asociadas
-        con la zona visible y datos técnicos de conexión, como la dirección IP,
-        para entregar los mapas. Consulta también las políticas de los servicios
-        de mapas indicados más abajo.
+        El navegador puede guardar archivos de la aplicación y datos públicos de rutas, calles y lugares
+        para acelerar la carga y facilitar el uso sin conexión. Puedes borrar esa caché en los ajustes del
+        navegador. Borrarla no elimina los registros de tu cuenta.
       </p>
 
-      <h2>4. Otra información que puedes enviar</h2>
-      <p>Según las funciones que utilices, SIMU puede guardar:</p>
-      <ul>
-        <li>
-          Favoritos de líneas o viajes, incluidos título, resumen y, cuando
-          corresponda, origen, destino y sus coordenadas.
-        </li>
-        <li>
-          Lugares y categorías que propongas, incluyendo nombre, categoría,
-          coordenadas, dirección, descripción y visibilidad.
-        </li>
-        <li>
-          Reportes de transporte: línea, fecha y hora del hecho, dirección,
-          número interno si lo indicas, descripción y, opcionalmente, ubicación,
-          referencia de parada o monto reportado.
-        </li>
-        <li>
-          Comentarios y calificaciones enviados mediante la opción de feedback.
-          Si tienes sesión, el comentario puede asociarse a tu identificador de
-          cuenta; sin sesión puede enviarse sin asociarlo a una cuenta.
-        </li>
-      </ul>
+      <h2 id="derechos">9. Conservación, seguridad y control de tus datos</h2>
       <p>
-        Si usas el copiloto, el texto de tu consulta y los datos necesarios para
-        responderla pueden procesarse mediante el servicio de inteligencia
-        artificial configurado para esa función. Evita escribir información
-        sensible o que no sea necesaria para tu consulta.
+        Conservamos la cuenta y los registros necesarios para prestar las funciones que utilizas.
+        Revisamos los aportes, reportes y comentarios según su finalidad, las solicitudes recibidas,
+        la seguridad del servicio y las obligaciones aplicables. No hay un plazo automático general de
+        borrado. Aplicamos controles de acceso y protección de sesión, aunque ningún servicio es infalible.
+      </p>
+      <p>
+        Puedes solicitar acceso, rectificación, actualización, eliminación de datos, objetar su uso
+        o retirar tu consentimiento. Puedes borrar tus favoritos y lugares desde las opciones disponibles
+        y solicitar que se corrija o retire una publicación que te afecta.
+      </p>
+      <ol>
+        <li>Usa el <a href="#contacto">canal de contacto</a> e indica qué quieres consultar, corregir, retirar o eliminar. Si pides el cierre de tu cuenta, indícalo expresamente.</li>
+        <li>Identifica el registro o la ficha. Si necesitamos ubicar tu cuenta, indica el correo asociado. Nunca envíes contraseñas, códigos de acceso ni documentos de identidad en el formulario.</li>
+        <li>La administración revisará la solicitud y podrá comprobar que la cuenta o los datos son tuyos antes de actuar. La eliminación completa de cuenta se tramita manualmente.</li>
+      </ol>
+      <p>
+        Al tramitar un cierre revisamos también negocios, revisiones, aportes y comentarios para retirar,
+        eliminar o desvincular los datos que correspondan. Cerrar sesión no elimina la cuenta.
+        SIMU no puede retirar las copias que otras personas hayan guardado fuera del servicio.
       </p>
 
-      <h2>5. Para qué usamos la información</h2>
-      <ul>
-        <li>Verificar tu inicio de sesión y mantener la sesión de tu cuenta.</li>
-        <li>Mostrar y sincronizar tus favoritos y lugares privados.</li>
-        <li>Revisar, moderar y, si corresponde, publicar aportes comunitarios.</li>
-        <li>Recibir y atender reportes y comentarios enviados por los usuarios.</li>
-        <li>Proporcionar las funciones de mapa, rutas, búsqueda cercana y alarmas que solicites.</li>
-        <li>Proteger el servicio, diagnosticar errores y cumplir obligaciones legales aplicables.</li>
-      </ul>
+      <h2>10. Cambios de esta política</h2>
       <p>
-        No vendemos los datos de perfil de Google ni los utilizamos para crear
-        publicidad personalizada.
-      </p>
-
-      <h2>6. Cuándo se comparte información</h2>
-      <p>
-        Los datos se procesan en los servicios necesarios para operar SIMU, como
-        Google para la autenticación, el proveedor de base de datos configurado
-        para guardar cuentas y aportes, y los proveedores de mapas o inteligencia
-        artificial cuando usas esas funciones. Esos proveedores pueden tratar
-        datos técnicos conforme a sus propias políticas.
-      </p>
-      <ul>
-        <li>
-          Los lugares configurados como privados solo se muestran a su cuenta y
-          al personal administrador necesario para operar el servicio.
-        </li>
-        <li>
-          Los lugares propuestos para la comunidad pueden hacerse visibles a
-          otros usuarios si son aprobados. No incluyas datos personales de
-          terceros en una propuesta pública.
-        </li>
-        <li>
-          Los reportes comunitarios pueden ser revisados por administradores;
-          evita incluir datos personales que no sean necesarios.
-        </li>
-      </ul>
-
-      <h2>7. Conservación y eliminación</h2>
-      <p>
-        Conservamos los datos de cuenta y los aportes mientras sean necesarios
-        para mantener las funciones asociadas, atender reportes y proteger el
-        servicio. Los favoritos y lugares pueden eliminarse desde las opciones
-        disponibles en la aplicación. La eliminación completa de la cuenta
-        requiere una solicitud manual mediante el canal indicado en «Responsable
-        y contacto». No se establece aquí un plazo automático de eliminación:
-        las solicitudes se revisan teniendo en cuenta la naturaleza del dato y
-        las obligaciones legales aplicables.
-      </p>
-
-      <h2>8. Seguridad y tus opciones</h2>
-      <p>
-        Aplicamos medidas técnicas para proteger las sesiones y restringir el
-        acceso a las funciones de cuenta. Ningún sistema conectado a Internet
-        puede garantizar seguridad absoluta. Puedes cerrar sesión, revocar el
-        permiso de ubicación en el navegador, borrar tus favoritos o lugares
-        disponibles para eliminación y solicitar revisión de tus datos mediante
-        el canal de contacto.
-      </p>
-
-      <h2>9. Servicios de terceros</h2>
-      <ul>
-        <li>
-          Google Identity Services:
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>.
-        </li>
-        <li>
-          Mapas OpenFreeMap:
-          <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">sitio de OpenFreeMap</a>.
-          Algunos estilos pueden usar servicios de CARTO:
-          <a href="https://carto.com/privacy/" target="_blank" rel="noopener noreferrer">política de privacidad de CARTO</a>.
-        </li>
-        <li>
-          Inteligencia artificial de Google, cuando la función de copiloto está
-          habilitada:
-          <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">condiciones de Gemini API</a>
-          y
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>.
-        </li>
-      </ul>
-
-      <h2>10. Cambios a esta política</h2>
-      <p>
-        Podemos actualizar esta política si cambian las funciones o el
-        tratamiento de información. Publicaremos la versión vigente en esta
-        página e indicaremos su fecha de actualización.
+        Publicaremos aquí la versión vigente con su fecha. Si queremos usar tus datos para una finalidad
+        nueva que requiera tu permiso, te lo solicitaremos antes de hacerlo.
       </p>
     </main>
 

@@ -27,7 +27,7 @@ const SCZ_LANDMARKS: Record<string, Coordinates> = {
 };
 
 export function resolveLocation(name: string, pois: POIItem[]): { coords: Coordinates; label: string } | null {
-  if (!name) return null;
+  if (!name?.trim()) return null;
   const q = name.toLowerCase().trim();
 
   // Check landmarks map
@@ -47,6 +47,5 @@ export function resolveLocation(name: string, pois: POIItem[]): { coords: Coordi
     return { coords: [matchedPOI.lon, matchedPOI.lat], label: matchedPOI.name };
   }
 
-  // Fallback to center of Santa Cruz
-  return { coords: [-63.1821, -17.7833], label: name };
+  return null;
 }

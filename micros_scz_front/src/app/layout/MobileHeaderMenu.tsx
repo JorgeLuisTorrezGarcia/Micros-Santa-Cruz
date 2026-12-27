@@ -1,3 +1,4 @@
+import { LegalLinks } from '../../shared/ui/LegalLinks.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   Store,
@@ -137,6 +138,7 @@ export function MobileHeaderMenu() {
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-500" />
               </button>
             ))}
+            <LegalLinks />
           </div>
         </div>
       </dialog>

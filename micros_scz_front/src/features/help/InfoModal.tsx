@@ -1,3 +1,4 @@
+import { LegalLinks } from '../../shared/ui/LegalLinks.tsx';
 import React from 'react';
 import { Bus, Map, X } from 'lucide-react';
 import { SocialSupportLinks } from '../../shared/ui/SocialSupportLinks.tsx';
@@ -109,6 +110,7 @@ export const InfoModal: React.FC<InfoModalProps> = ({ isOpen, onClose }) => {
         {/* Footer */}
         <div className="pt-3 border-t border-slate-800 space-y-3">
           <SocialSupportLinks compact />
+          <LegalLinks />
           <div className="flex justify-end">
             <button
               onClick={onClose}

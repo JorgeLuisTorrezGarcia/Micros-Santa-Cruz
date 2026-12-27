@@ -5,6 +5,7 @@ import { ApiClientError, getUserFriendlyError } from '../../api/apiClient.ts';
 import { X } from 'lucide-react';
 import { SocialSupportLinks } from '../../shared/ui/SocialSupportLinks.tsx';
 import { AuthAccountSection, AuthLoginSection } from './AuthSections.tsx';
+import { LegalLinks } from '../../shared/ui/LegalLinks.tsx';
 
 declare global {
   interface Window {
@@ -166,7 +167,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden"
+        className="max-h-[90dvh] w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800">
@@ -197,6 +198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <h2 className="text-sm font-bold text-slate-100">
             {user ? 'Tu cuenta' : 'Iniciar sesión con Google'}
           </h2>
+          <LegalLinks />
           {user ? (
             <AuthAccountSection
               user={user}

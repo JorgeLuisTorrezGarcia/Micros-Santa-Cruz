@@ -1,4 +1,5 @@
 import { createCommunityPlace } from '../../api/community.ts';
+import { PublicationConsent } from '../../shared/ui/PublicationConsent.tsx';
 import type { UserProfile } from '../../domain/account.ts';
 import type { Coordinates } from '../../domain/geo.ts';
 import type { PlaceCategoryItem } from '../../domain/places.ts';
@@ -133,6 +134,7 @@ export const AddPlaceModal: React.FC<AddPlaceModalProps> = ({
       setAddressDir('');
       setDescription('');
       setCustomCategoryName('');
+      setVisibility('private');
       onCreated();
       onClose();
     } catch (err: unknown) {
@@ -236,6 +238,9 @@ export const AddPlaceModal: React.FC<AddPlaceModalProps> = ({
                 placeholder="Ej. Coworkings, Farmacias 24h..."
                 className="w-full bg-slate-800 border border-emerald-600/60 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 min-h-[40px]"
               />
+              <p className="mt-1 text-xs text-slate-300">
+                Si se aprueba, el nombre de la categoría será público incluso si el lugar es privado.
+              </p>
             </div>
           )}
 
@@ -254,6 +259,7 @@ export const AddPlaceModal: React.FC<AddPlaceModalProps> = ({
             visibility={visibility}
             onChange={setVisibility}
           />
+          {visibility === 'public_pending' && <PublicationConsent />}
 
           {errorMsg && (
             <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-800/60 rounded-lg px-3 py-2">

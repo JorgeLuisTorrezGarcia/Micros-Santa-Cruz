@@ -1,6 +1,7 @@
 import type { UserProfile } from '../../domain/account.ts';
 import React from 'react';
 import { LogOut, ShieldCheck, Cloud, CloudOff } from 'lucide-react';
+import { EmailUpdates } from './EmailUpdates.tsx';
 
 interface AuthAccountSectionProps {
   user: UserProfile;
@@ -41,6 +42,8 @@ export function AuthAccountSection({
           </p>
         </div>
       </div>
+
+      <EmailUpdates key={user.id} accountId={user.id} />
 
       {user.role === 'admin' && onOpenModeration && (
         <button
@@ -113,6 +116,12 @@ export function AuthLoginSection({
         )}
       </div>
 
+      <p className="text-xs leading-relaxed text-slate-300">
+        Al continuar con Google, autorizas a SIMU a guardar tu nombre, correo, identificador
+        de Google y foto de perfil si está disponible para gestionar tu cuenta.
+        Solo recibirás novedades si las activas en «Tu cuenta».
+      </p>
+
       {dbConfigured && googleClientId ? (
         <div className="flex flex-col items-center py-2">
           <div ref={googleBtnRef} className="min-h-[44px]" />
@@ -141,28 +150,6 @@ export function AuthLoginSection({
         </p>
       )}
 
-      <p className="text-[11px] leading-relaxed text-slate-400 text-center">
-        Al iniciar sesión, Google comparte con SIMU tu nombre, correo, foto de
-        perfil. La ubicación solo se usa si activas una función que la necesita.
-        {' '}
-        <a
-          href="/politica-de-privacidad.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
-        >
-          Política de Privacidad
-        </a>
-        {' · '}
-        <a
-          href="/condiciones-del-servicio.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-emerald-300 underline underline-offset-2 hover:text-emerald-200"
-        >
-          Condiciones del Servicio
-        </a>
-      </p>
     </>
   );
 }

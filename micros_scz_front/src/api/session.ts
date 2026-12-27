@@ -12,10 +12,11 @@ export interface ApiHealthStatus {
   };
   googleAuthConfigured: boolean;
   geminiConfigured: boolean;
+  geminiEnabled: boolean;
 }
 
-export async function fetchApiHealth(): Promise<ApiHealthStatus> {
-  return apiRequest<ApiHealthStatus>('/api/health');
+export async function fetchApiHealth(signal?: AbortSignal): Promise<ApiHealthStatus> {
+  return apiRequest<ApiHealthStatus>('/api/health', { signal });
 }
 
 export async function authenticateWithGoogleToken(
@@ -38,4 +39,20 @@ export async function closeSession(): Promise<void> {
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<UserProfile | null> {
   const res = await apiRequest<{ user: UserProfile | null }>('/api/auth/me', { signal });
   return res.user;
+}
+
+export async function emailUpdates(accountId: string, signal: AbortSignal, enabled?: boolean) {
+  const change = enabled === undefined ? {} : {
+    method: 'PATCH',
+    body: JSON.stringify(enabled
+      ? { accountId, enabled, noticeVersion: '2026-12-27' }
+      : { accountId, enabled }),
+  };
+  const result = await apiRequest<{ accountId: string; enabled: boolean }>(
+    '/api/auth/email-updates', { signal, cache: 'no-store', ...change }
+  );
+  if (result.accountId !== accountId || typeof result.enabled !== 'boolean') {
+    throw new Error('No se pudo confirmar la preferencia de esta cuenta.');
+  }
+  return result.enabled;
 }

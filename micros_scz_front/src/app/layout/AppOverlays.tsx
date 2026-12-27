@@ -99,9 +99,9 @@ export function AppOverlays({
 
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-slate-900/95 text-slate-100 text-xs font-medium rounded-full shadow-2xl border border-slate-700/80 animate-fade-in flex items-center gap-2 max-w-[90vw] truncate">
+        <div role="status" className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 bg-slate-900/95 text-slate-100 text-xs font-medium rounded-2xl shadow-2xl border border-slate-700/80 animate-fade-in flex items-center gap-2 w-max max-w-[90vw]">
           <span className="w-2 h-2 rounded-full bg-emerald-400 flex-none animate-ping" />
-          <span className="truncate">{toastMessage}</span>
+          <span>{toastMessage}</span>
         </div>
       )}
 

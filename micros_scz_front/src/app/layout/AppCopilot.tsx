@@ -6,7 +6,7 @@ type CopilotProps = Pick<ComponentProps<typeof CopilotTab>, 'onNavigateToTab' | 
 
 export function AppCopilot({ onNavigateToTab, compact }: CopilotProps) {
   const {
-    community: { pois },
+    community: { pois, user },
     businesses: { businessSearchResults, handleSearchBusinesses },
     copilot: {
       handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine,
@@ -16,6 +16,7 @@ export function AppCopilot({ onNavigateToTab, compact }: CopilotProps) {
 
   return (
     <CopilotTab
+      key={user?.id ?? 'guest'}
       pois={pois}
       onExecutePlanRoute={handleExecutePlanRoute}
       onExecuteNearby={handleExecuteNearby}

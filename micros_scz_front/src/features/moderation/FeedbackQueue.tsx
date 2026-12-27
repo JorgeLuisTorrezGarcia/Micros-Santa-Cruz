@@ -27,7 +27,7 @@ export function FeedbackQueue({ queue, onAction: handleAction }: QueueProps) {
                 <td className="px-3 py-2 tabular-nums text-amber-300">
                   {f.rating}/5
                 </td>
-                <td className="px-3 py-2 text-slate-200 max-w-xs truncate">
+                <td className="px-3 py-2 text-slate-200 max-w-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {f.comment}
                 </td>
                 <td className="px-3 py-2 text-right">

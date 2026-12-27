@@ -96,6 +96,7 @@ export function PlaceVisibilityOptions({
         <button
           type="button"
           onClick={() => onChange('private')}
+          aria-pressed={visibility === 'private'}
           className={`p-2.5 rounded-xl border text-left transition ${
             visibility === 'private'
               ? 'bg-emerald-950/50 border-emerald-500 text-emerald-200'
@@ -113,6 +114,7 @@ export function PlaceVisibilityOptions({
         <button
           type="button"
           onClick={() => onChange('public_pending')}
+          aria-pressed={visibility === 'public_pending'}
           className={`p-2.5 rounded-xl border text-left transition ${
             visibility === 'public_pending'
               ? 'bg-emerald-950/50 border-emerald-500 text-emerald-200'

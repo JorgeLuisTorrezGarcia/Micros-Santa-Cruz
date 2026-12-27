@@ -94,6 +94,10 @@ export const GeofenceModal: React.FC<GeofenceModalProps> = ({
 
         {/* Content */}
         <div className="p-5 overflow-y-auto space-y-4 text-sm text-slate-300">
+          <p className="text-xs leading-relaxed text-amber-200">
+            Verifica el destino y mantente atento. El GPS impreciso, el ahorro de batería o
+            la pantalla bloqueada pueden retrasar o impedir el aviso.
+          </p>
           <GeofenceTargetSummary targetName={targetName} targetCoords={targetCoords} />
 
           <GeofenceThresholdSelector

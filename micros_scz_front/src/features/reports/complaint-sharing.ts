@@ -48,7 +48,9 @@ export function buildComplaintShareText(
   payload: CreateTransportComplaintPayload
 ): string {
   const lines = [
-    'Denuncio un incidente de mal servicio de un micro en Santa Cruz.',
+    payload.category === 'buen_servicio'
+      ? 'Quiero destacar una buena experiencia de viaje en Santa Cruz.'
+      : 'Comparto mi experiencia de viaje en Santa Cruz.',
   ];
 
   if (payload.internalNumber) {
@@ -72,10 +74,7 @@ export function buildComplaintShareText(
     lines.push(`Tarifa cobrada: Bs ${payload.fareAmount.toFixed(2)}`);
   }
 
-  lines.push(
-    `Descripción: ${payload.description}`,
-    'Espero que las autoridades y la empresa responsable tomen medidas. ¡Basta de poner en riesgo a los pasajeros!'
-  );
+  lines.push(`Descripción: ${payload.description}`);
 
   return lines.join('\n');
 }

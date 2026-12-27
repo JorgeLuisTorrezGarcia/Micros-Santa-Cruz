@@ -12,8 +12,9 @@ test('copilot prefers an exact place name before partial names and addresses', (
   assert.deepEqual(resolveLocation('calle roble', places), { coords: [-63.19, -17.74], label: 'Biblioteca Norte' });
 });
 
-test('copilot retains landmark aliases and the existing fallback for unknown destinations', () => {
+test('copilot retains landmarks but never substitutes the city center for a missing destination', () => {
   assert.deepEqual(resolveLocation('La Gabriel', [])?.coords, resolveLocation('UAGRM', [])?.coords);
-  assert.deepEqual(resolveLocation('Destino desconocido', [])?.coords, [-63.1821, -17.7833]);
+  assert.equal(resolveLocation('Destino desconocido', []), null);
+  assert.equal(resolveLocation('    ', places), null);
   assert.equal(resolveLocation('', []), null);
 });

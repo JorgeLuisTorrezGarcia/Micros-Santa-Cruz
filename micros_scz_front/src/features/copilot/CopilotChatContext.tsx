@@ -1,7 +1,9 @@
 import type { AgentChatMessage } from './chat.ts';
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { fetchApiHealth } from '../../api/session.ts';
 
 interface CopilotChatContextValue {
+  geminiAvailable: boolean;
   messages: AgentChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<AgentChatMessage[]>>;
   inputText: string;
@@ -13,6 +15,16 @@ interface CopilotChatContextValue {
 const CopilotChatContext = createContext<CopilotChatContextValue | null>(null);
 
 export function CopilotChatProvider({ children }: { children: React.ReactNode }) {
+  const [geminiAvailable, setGeminiAvailable] = useState(false);
+  useEffect(() => {
+    const request = new AbortController();
+    fetchApiHealth(request.signal)
+      .then(health => {
+        if (!request.signal.aborted) setGeminiAvailable(health.geminiEnabled === true);
+      })
+      .catch(() => { /* El modo local no requiere conexión. */ });
+    return () => request.abort();
+  }, []);
   const [messages, setMessages] = useState<AgentChatMessage[]>([
     {
       id: 'welcome',
@@ -28,6 +40,7 @@ export function CopilotChatProvider({ children }: { children: React.ReactNode })
   return (
     <CopilotChatContext.Provider
       value={{
+        geminiAvailable,
         messages,
         setMessages,
         inputText,

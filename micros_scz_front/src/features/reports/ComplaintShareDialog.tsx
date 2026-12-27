@@ -16,9 +16,11 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
     try {
       await navigator.clipboard.writeText(shareText);
       setCopyStatus('Texto copiado');
+      return true;
     } catch (error: unknown) {
       console.error('No se pudo copiar el texto de la denuncia:', error);
       setCopyStatus('No pudimos copiar el texto');
+      return false;
     }
   };
 
@@ -30,7 +32,7 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
 
     try {
       await navigator.share({
-        title: 'Denuncia de incidente de transporte',
+        title: 'Mi experiencia de viaje en Santa Cruz',
         text: shareText,
       });
     } catch (error: unknown) {
@@ -40,20 +42,12 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
     }
   };
 
-  const handleFacebookShare = () => {
-    const currentUrl = window.location.href;
-    const facebookUrl =
-      'https://www.facebook.com/sharer/sharer.php?' +
-      new URLSearchParams({
-        u: currentUrl,
-        quote: shareText,
-      }).toString();
-    window.open(facebookUrl, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleTikTokShare = async () => {
-    await handleCopyShareText();
-    window.open('https://www.tiktok.com/upload', '_blank', 'noopener,noreferrer');
+  const copyAndOpen = async (network: 'facebook' | 'tiktok') => {
+    if (!await handleCopyShareText()) return;
+    const destination = network === 'facebook'
+      ? 'https://www.facebook.com/sharer/sharer.php?' + new URLSearchParams({ u: window.location.origin })
+      : 'https://www.tiktok.com/upload';
+    window.open(destination, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -65,19 +59,19 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-400">
-              Si quieres dar visibilidad
+              Compartir es opcional
             </p>
             <h3
               id="complaint-share-title"
               className="mt-1 text-sm font-bold text-slate-100"
             >
-              Publica tu denuncia
+              Revisa el texto antes de compartir
             </h3>
           </div>
           <button
@@ -90,12 +84,16 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
           </button>
         </div>
 
+        <p className="mt-2 text-xs text-slate-300">
+          Quita datos que identifiquen a otras personas o revelen una ubicación privada.
+          Facebook y TikTok copian el texto para que tú decidas si lo pegas y publicas.
+        </p>
         <textarea
           value={shareText}
           onChange={(event) => onChange(event.target.value)}
           rows={10}
           maxLength={4000}
-          aria-label="Texto de la denuncia para compartir"
+          aria-label="Texto del reporte para compartir"
           className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs leading-relaxed text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
         />
 
@@ -124,7 +122,7 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
           </button>
           <button
             type="button"
-            onClick={handleFacebookShare}
+            onClick={() => void copyAndOpen('facebook')}
             className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
           >
             <ExternalLink className="h-4 w-4 text-sky-400" />
@@ -132,7 +130,7 @@ export function ComplaintShareDialog({ isOpen, shareText, onChange, onClose }: C
           </button>
           <button
             type="button"
-            onClick={handleTikTokShare}
+            onClick={() => void copyAndOpen('tiktok')}
             className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
           >
             <ExternalLink className="h-4 w-4 text-slate-100" />

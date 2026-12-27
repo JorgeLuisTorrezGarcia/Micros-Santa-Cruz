@@ -30,15 +30,15 @@ export function createCopilotActions({
     const origin = resolveLocation(originName, pois);
     const dest = resolveLocation(destName, pois);
 
-    if (origin) {
-      setPointA(origin.coords);
-      setPointAAddress(origin.label);
-    }
-    if (dest) {
-      setPointB(dest.coords);
-      setPointBAddress(dest.label);
-    }
     setActiveTab('route');
+    setPointA(origin?.coords ?? null);
+    setPointAAddress(origin?.label ?? '');
+    setPointB(dest?.coords ?? null);
+    setPointBAddress(dest?.label ?? '');
+    if (!origin || !dest) {
+      showToast('No reconocí todos los puntos. Confirma el origen y el destino en el mapa.');
+      return;
+    }
     showToast(`Copiloto: calculando viaje de "${originName}" a "${destName}"`);
   };
 
@@ -49,6 +49,9 @@ export function createCopilotActions({
       if (radiusMeters) setSearchRadiusMeters(radiusMeters);
       setActiveTab('near');
       showToast(`Copiloto: buscando micros cerca de "${locationName}"`);
+    } else {
+      setPointP(null);
+      showToast('No reconocí el lugar. Marca el punto en el mapa.');
     }
   };
 
@@ -76,10 +79,10 @@ export function createCopilotActions({
     const threshold = thresholdMeters || 200;
     if (loc) {
       handleActivateGeofence(loc.coords, loc.label, threshold, true, true);
-    } else if (pointB) {
+    } else if (pointB && /^(?:mi destino|destino|punto b)$/i.test(targetName?.trim())) {
       handleActivateGeofence(pointB, pointBAddress || targetName, threshold, true, true);
     } else {
-      showToast(`Fija el destino en el mapa para activar la alarma.`);
+      showToast('No activé la alarma. Marca el destino en el mapa y confírmalo con la campana.');
     }
   };
 

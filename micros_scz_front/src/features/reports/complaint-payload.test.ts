@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildComplaintPayload } from './complaint-payload.ts';
+import { buildComplaintShareText } from './complaint-sharing.ts';
+
+test('sharing positive feedback never adds an accusation or precise coordinates', () => {
+  const input = {
+    lineLabel: 'Línea 12', occurredAt: '2026-12-18T15:00:00.000Z',
+    occurredTimezone: 'America/La_Paz', latitude: -17.774356, longitude: -63.165245,
+    description: 'Me ayudaron al bajar.',
+  };
+  const positive = buildComplaintShareText({ ...input, category: 'buen_servicio' });
+  assert.match(positive, /buena experiencia/);
+  assert.doesNotMatch(positive, /denuncio|mal servicio|riesgo|-17\.774356|-63\.165245/i);
+  const report = buildComplaintShareText({ ...input, category: 'otro' });
+  assert.match(report, /Me ayudaron al bajar/);
+  assert.doesNotMatch(report, /denuncio|en riesgo|buena experiencia/i);
+});
 
 test('complaint data uses local date, matched line, accuracy and cent precision', () => {
   const draft: Parameters<typeof buildComplaintPayload>[0] = {
