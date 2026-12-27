@@ -1,5 +1,8 @@
+import { paginate, PAGE_SIZE, hasMore } from '../middleware/pagination.ts';
+import { groupByBusiness, withBusinessDetails } from '../db/business-details.ts';
+import { validateId } from '../middleware/params.ts';
 import { Router } from 'express';
-import { and, desc, eq, exists, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, exists, ilike, or, sql } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import {
   businesses,
@@ -16,6 +19,7 @@ import {
 } from '../utils/business-search.ts';
 
 export const businessesRouter = Router();
+businessesRouter.param('id', validateId);
 
 businessesRouter.get('/businesses/search', async (req, res) => {
   const db = getDb();
@@ -73,46 +77,24 @@ businessesRouter.get('/businesses/search', async (req, res) => {
       .orderBy(desc(businesses.updatedAt))
       .limit(100);
 
-    const candidatesWithOffers = await Promise.all(
-      candidates.map(async (business) => {
-        const [locations, offers] = await Promise.all([
-          db
-            .select({
-              id: businessLocations.id,
-              name: businessLocations.name,
-              lat: businessLocations.lat,
-              lon: businessLocations.lon,
-              addressDir: businessLocations.addressDir,
-            })
-            .from(businessLocations)
-            .where(eq(businessLocations.businessId, business.id)),
-          db
-            .select({
-              id: businessOffers.id,
-              name: businessOffers.name,
-              type: businessOffers.type,
-              tags: businessOffers.tags,
-            })
-            .from(businessOffers)
-            .where(eq(businessOffers.businessId, business.id)),
-        ]);
-        const searchableFields = [
-          business.name,
-          business.category,
-          business.description,
-          ...offers.flatMap((offer) => [offer.name, ...offer.tags]),
-        ];
-        return {
-          business,
-          locations,
-          offers,
-          score: terms.filter((term) =>
-            matchesBusinessSearch(term, searchableFields)
-          ).length,
-          matches: matchesBusinessSearch(query, searchableFields),
-        };
-      })
-    );
+    const details = await withBusinessDetails(db, candidates);
+    const candidatesWithOffers = details.map(({ locations, offers, ...business }) => {
+      const searchableFields = [
+        business.name,
+        business.category,
+        business.description,
+        ...offers.flatMap((offer) => [offer.name, ...offer.tags]),
+      ];
+      return {
+        business,
+        locations,
+        offers,
+        score: terms.filter((term) =>
+          matchesBusinessSearch(term, searchableFields)
+        ).length,
+        matches: matchesBusinessSearch(query, searchableFields),
+      };
+    });
 
     const results = candidatesWithOffers
       .filter(({ matches }) => matches)
@@ -138,7 +120,7 @@ businessesRouter.get('/businesses/search', async (req, res) => {
   }
 });
 
-businessesRouter.get('/businesses/mine', requireAuth, async (req, res) => {
+businessesRouter.get('/businesses/mine', requireAuth, paginate, async (req, res) => {
   const db = getDb();
   if (!db) {
     res.status(503).json({ error: 'La administración de negocios no está disponible temporalmente.' });
@@ -150,56 +132,28 @@ businessesRouter.get('/businesses/mine', requireAuth, async (req, res) => {
       .select()
       .from(businesses)
       .where(eq(businesses.ownerUserId, req.user!.id))
-      .orderBy(desc(businesses.createdAt));
+      .orderBy(desc(businesses.createdAt), businesses.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
-    const results = await Promise.all(
-      ownerBusinesses.map(async (business) => {
-        const [locations, offers, pendingRevision] = await Promise.all([
-          db
-            .select()
-            .from(businessLocations)
-            .where(eq(businessLocations.businessId, business.id)),
-          db
-            .select()
-            .from(businessOffers)
-            .where(eq(businessOffers.businessId, business.id)),
-          db
-            .select({
-              id: businessRevisions.id,
-              payload: businessRevisions.payload,
-              createdAt: businessRevisions.createdAt,
-            })
-            .from(businessRevisions)
-            .where(
-              and(
-                eq(businessRevisions.businessId, business.id),
-                eq(businessRevisions.status, 'pending')
-              )
-            )
-            .orderBy(desc(businessRevisions.createdAt))
-            .limit(1),
-        ]);
-        return {
-          id: business.id,
-          ownerUserId: business.ownerUserId,
-          name: business.name,
-          category: business.category,
-          description: business.description,
-          websiteUrl: business.websiteUrl,
-          phone: business.phone,
-          status: business.status,
-          moderatedByUserId: business.moderatedByUserId,
-          moderationNote: business.moderationNote,
-          createdAt: business.createdAt,
-          updatedAt: business.updatedAt,
-          locations,
-          offers,
-          pendingRevision: pendingRevision[0] || null,
-        };
-      })
-    );
+    const ids = ownerBusinesses.map(b => b.id);
+    const [details, revisions] = await Promise.all([
+      withBusinessDetails(db, ownerBusinesses),
+      ids.length ? db.select({
+        businessId: businessRevisions.businessId,
+        id: businessRevisions.id,
+        payload: businessRevisions.payload,
+        createdAt: businessRevisions.createdAt,
+      }).from(businessRevisions).where(and(
+        inArray(businessRevisions.businessId, ids),
+        eq(businessRevisions.status, 'pending')
+      )).orderBy(desc(businessRevisions.createdAt)) : [],
+    ]);
+    const byBusiness = groupByBusiness(revisions);
+    const results = details.map(business => ({
+      ...business,
+      pendingRevision: byBusiness.get(business.id)?.[0] ?? null,
+    }));
 
-    res.json({ businesses: results });
+    res.json({ hasMore: hasMore(ownerBusinesses), businesses: results });
   } catch (error: unknown) {
     console.error('[Businesses] GET /businesses/mine error:', error);
     res.status(500).json({ error: 'No pudimos cargar tus negocios.' });

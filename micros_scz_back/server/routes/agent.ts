@@ -1,3 +1,4 @@
+import { chatSchema } from '../db/validation.ts';
 import { Router } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import type { FunctionDeclaration } from '@google/genai';
@@ -164,12 +165,13 @@ Pautas de comunicación:
 - Mantén las respuestas claras y legibles para celular.`;
 
 agentRouter.post('/chat', async (req, res) => {
+  const disconnected = new AbortController();
+  const cancel = () => disconnected.abort();
+  res.once('close', cancel);
   try {
-    const { message, history } = req.body;
-
-    if (!message || typeof message !== 'string') {
-      return res.status(400).json({ error: 'El mensaje es requerido.' });
-    }
+    const parsed = chatSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Revisa el mensaje y el historial.' });
+    const { message, history } = parsed.data;
 
     const ai = getAiClient();
     if (!ai) {
@@ -180,76 +182,42 @@ agentRouter.post('/chat', async (req, res) => {
       });
     }
 
-    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-
-    if (Array.isArray(history)) {
-      for (const item of history.slice(-6)) {
-        if (item && item.role && item.content) {
-          contents.push({
-            role: item.role === 'model' ? 'model' : 'user',
-            parts: [{ text: item.content }],
-          });
-        }
-      }
-    }
+    const contents = history.map(item => ({ role: item.role, parts: [{ text: item.content }] }));
 
     contents.push({
       role: 'user',
       parts: [{ text: message }],
     });
 
-    let response: any = null;
-    const fetchWithTimeout = async (fn: () => Promise<any>, ms = 8000) => {
-      let timeoutId: ReturnType<typeof setTimeout> | undefined;
-      const timeoutPromise = new Promise((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error('AI Request timeout')), ms);
-      });
-      try {
-        const result = await Promise.race([fn(), timeoutPromise]);
-        if (timeoutId) clearTimeout(timeoutId);
-        return result;
-      } catch (e) {
-        if (timeoutId) clearTimeout(timeoutId);
-        throw e;
-      }
-    };
-
+    let response;
     try {
-      response = await fetchWithTimeout(
-        () =>
-          ai.models.generateContent({
-            model: 'gemini-3.5-flash-lite',
-            contents,
-            config: {
-              systemInstruction: SYSTEM_INSTRUCTION,
-              tools,
-            },
-          }),
-        7000
-      );
-    } catch (errFirst: unknown) {
-      console.warn(
-        'Fallo intento con gemini-3.5-flash-lite o timeout, probando gemini-flash-latest...',
-        errFirst
-      );
+      response = await ai.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents,
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          tools,
+          abortSignal: AbortSignal.any([disconnected.signal, AbortSignal.timeout(7000)]),
+          maxOutputTokens: 1024,
+          httpOptions: { retryOptions: { attempts: 1 } },
+        },
+      });
+    } catch {
+      if (disconnected.signal.aborted) return;
       try {
-        response = await fetchWithTimeout(
-          () =>
-            ai.models.generateContent({
-              model: 'gemini-flash-latest',
-              contents,
-              config: {
-                systemInstruction: SYSTEM_INSTRUCTION,
-                tools,
-              },
-            }),
-          6000
-        );
-      } catch (errSecond: unknown) {
-        console.warn(
-          'Ambos modelos fallaron (503/timeout); solicitando el parser local del frontend:',
-          errSecond
-        );
+        response = await ai.models.generateContent({
+          model: 'gemini-flash-latest',
+          contents,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            tools,
+            abortSignal: AbortSignal.any([disconnected.signal, AbortSignal.timeout(6000)]),
+            maxOutputTokens: 1024,
+            httpOptions: { retryOptions: { attempts: 1 } },
+          },
+        });
+      } catch {
+        if (disconnected.signal.aborted) return;
         return res.json({
           reply: '',
           functionCalls: [],
@@ -268,12 +236,13 @@ agentRouter.post('/chat', async (req, res) => {
       reply: replyText,
       functionCalls,
     });
-  } catch (error: unknown) {
-    console.error('Error general en /api/agent/chat:', error);
+  } catch {
     return res.json({
       reply: '',
       functionCalls: [],
       fallback: true,
     });
+  } finally {
+    res.off('close', cancel);
   }
 });

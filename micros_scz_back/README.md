@@ -18,12 +18,14 @@ en Git ni los incluyas en reportes de errores.
 | Variable | Requerida | Uso |
 | --- | --- | --- |
 | `DATABASE_URL` | Para persistencia | URL de conexión PostgreSQL. |
-| `DATABASE_SSL` | No | Usa `true` para conexiones SSL; usa `false` solo cuando el servidor de base de datos sea de confianza y la conexión no requiera TLS. |
+| `DATABASE_SSL` | No | TLS con verificación del servidor por defecto. Solo se admite `false` en conexiones locales de desarrollo. |
+| `DATABASE_CA_CERT` | No | Certificado PEM de la CA privada para la API, si lo exige el proveedor. |
 | `PORT` | No | Puerto HTTP; por defecto `4000`. |
-| `NODE_ENV` | En despliegue | Usa `production` en producción para activar cookies seguras y `SameSite=None`. |
+| `NODE_ENV` | En despliegue | Usa `production` en producción para activar cookies seguras y exigir orígenes HTTPS. |
+| `SESSION_CROSS_SITE` | No | Por defecto la cookie usa `SameSite=Lax`. Usa `true` solo si el frontend y la API están en sitios distintos, en producción HTTPS, para permitir `SameSite=None`. |
 | `GOOGLE_CLIENT_ID` | Para login | Client ID OAuth Web que el backend espera en el token. |
-| `SESSION_SECRET` | En producción | Secreto aleatorio y privado para firmar las sesiones. No reutilices el Client ID como secreto. |
-| `ADMIN_EMAILS` | No | Lista separada por comas de correos que recibirán el rol administrativo al autenticarse. |
+| `SESSION_SECRET` | Sí | Al menos 32 bytes aleatorios y persistentes para firmar las sesiones. No reutilices el Client ID como secreto. |
+| `ADMIN_EMAIL` | No | Correo exacto y verificado de la única cuenta Google con acceso de administrador. Vacío significa que no hay administradores. |
 | `ALLOWED_ORIGINS` | En despliegue | Lista separada por comas de orígenes frontend autorizados, con protocolo y puerto si aplica, sin rutas. |
 | `APP_URL` | Recomendado | Origen público de la aplicación; también se considera al construir la lista CORS. |
 | `TRUST_PROXY_HOPS` | Según hosting | Número entero positivo de proxies confiables entre el cliente y la API. Déjalo sin definir si la API recibe conexiones directamente. |
@@ -35,9 +37,23 @@ client secret de Google en el frontend.
 
 En producción, usa HTTPS, restringe `ALLOWED_ORIGINS` a los dominios reales y
 configura correctamente `TRUST_PROXY_HOPS` si el hosting coloca un proxy delante
-de Express. El número de proxies debe corresponder a la topología real. Si no
-configuras `ALLOWED_ORIGINS`, el backend permite orígenes para facilitar ciertos
-entornos de preview; no dejes la lista vacía en producción.
+de Express. El número de proxies debe corresponder a la topología real. La API
+rechaza orígenes desconocidos y las escrituras con cookie sin `Origin`. En producción
+define al menos un origen HTTPS en `ALLOWED_ORIGINS` o `APP_URL`. Elimina de ambos
+los orígenes locales. En desarrollo se admiten localhost y 127.0.0.1.
+
+### Antes de desplegar
+
+1. Genera una vez `SESSION_SECRET` con `openssl rand -hex 32` y guárdala en el gestor de secretos. Compártela entre réplicas. Rotarla invalida las sesiones anteriores.
+2. Verifica la cuenta Google del administrador y configura su correo exacto en `ADMIN_EMAIL`. El backend solo usa el correo contenido en un ID token de Google verificado; no acepta un correo enviado por el cliente como identidad. El permiso se calcula de nuevo desde el correo guardado para el usuario y el valor actual de `ADMIN_EMAIL` en cada solicitud autenticada, no desde el rol guardado en la cookie. Si `ADMIN_EMAIL` está vacío, ninguna cuenta es administradora. Cambiar o quitar el correo y reiniciar todas las instancias revoca el rol en la siguiente solicitud, incluso si queda una sesión anterior. Al cambiar el correo de la cuenta Google, inicia sesión de nuevo para que el backend actualice el correo verificado de la cuenta. `ADMIN_EMAILS` y `ADMIN_GOOGLE_SUBS` son nombres anteriores y ya no conceden permisos; elimínalos de la configuración de despliegue.
+3. Si usas dos sitios diferentes, por ejemplo Pages y Render, configura `SESSION_CROSS_SITE=true` y prueba inicio y cierre en el navegador de destino. Un navegador puede bloquear las cookies de terceros. Es preferible usar subdominios del mismo sitio.
+4. Comprueba `/api/health` y el campo `database.connected`. El pool ignora los parámetros SSL de la URL y valida el certificado. Si la CA es privada, proporciona su PEM en `DATABASE_CA_CERT`. Las herramientas CLI de Drizzle usan su propia configuración.
+5. Ajusta las cuotas de `server/app.ts` al tráfico medido. Se aplican por IP y proceso. Para varias réplicas configura un almacén compartido o límites globales en el proxy.
+
+Las lecturas de comunidad, moderación, negocios propios, favoritos y comentarios propios aceptan
+`?page=0` y devuelven hasta 100 elementos por colección. Si `hasMore` es verdadero, solicita
+la página siguiente. Una última página vacía es válida. Despliega el cliente compatible antes
+de activar la paginación en el servidor.
 
 ## Base de datos
 
@@ -195,9 +211,7 @@ un SQL manual y no crea esa línea base.
   backend emite una cookie `httpOnly` con duración de siete días.
 - Los datos sincronizados (lugares privados, favoritos y negocios) requieren
   una sesión autenticada.
-- El rol `admin` se asigna a correos incluidos en `ADMIN_EMAILS`. Quitar un correo
-  de esa lista no degrada automáticamente una cuenta que ya tenía el rol; la
-  degradación debe hacerse con un procedimiento administrativo controlado.
+- El rol `admin` se calcula con `ADMIN_EMAIL` y el email verificado almacenado para la cuenta en cada solicitud autenticada. El rol incluido en una cookie anterior no concede permisos.
 
 ### Lugares y categorías comunitarias
 

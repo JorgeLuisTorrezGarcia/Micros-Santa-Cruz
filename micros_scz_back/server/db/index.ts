@@ -10,6 +10,26 @@ export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
 }
 
+export function databaseConnectionOptions(connectionString: string) {
+  if (!URL.canParse(connectionString)) throw new Error('DATABASE_URL no es válida.');
+  const url = new URL(connectionString);
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('DATABASE_URL debe usar PostgreSQL.');
+  const disableTls = process.env.DATABASE_SSL === 'false';
+  if (disableTls && (process.env.NODE_ENV === 'production' ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
+    throw new Error('DATABASE_SSL=false solo está disponible para desarrollo local.');
+  }
+  // pg merges SSL fields from the URL after the explicit options.
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(ssl|uselibpqcompat)/i.test(key)) url.searchParams.delete(key);
+  }
+  const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n');
+  return {
+    connectionString: url.toString(),
+    ssl: disableTls ? false as const : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+  };
+}
+
 /**
  * Lazily initializes the PostgreSQL connection pool only when DATABASE_URL is configured.
  * Supports external managed Postgres providers (Supabase, Neon) with SSL enabled by default.
@@ -24,11 +44,9 @@ export function getDb(): NodePgDatabase<typeof schema> | null {
   }
 
   const connectionString = process.env.DATABASE_URL!.trim();
-  const sslDisabled = process.env.DATABASE_SSL === 'false';
 
   poolInstance = new Pool({
-    connectionString,
-    ssl: sslDisabled ? false : { rejectUnauthorized: false },
+    ...databaseConnectionOptions(connectionString),
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
@@ -46,7 +64,6 @@ export async function checkDatabaseHealth(): Promise<{
   configured: boolean;
   connected: boolean;
   latencyMs?: number;
-  error?: string;
 }> {
   if (!isDatabaseConfigured()) {
     return {
@@ -71,11 +88,10 @@ export async function checkDatabaseHealth(): Promise<{
       connected: true,
       latencyMs: Date.now() - start,
     };
-  } catch (err: unknown) {
+  } catch {
     return {
       configured: true,
       connected: false,
-      error: err instanceof Error ? err.message : 'Error de conexión PostgreSQL',
     };
   }
 }

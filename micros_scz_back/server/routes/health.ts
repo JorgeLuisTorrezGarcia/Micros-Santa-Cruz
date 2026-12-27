@@ -3,8 +3,16 @@ import { checkDatabaseHealth } from '../db/index.ts';
 
 export const healthRouter = Router();
 
-healthRouter.get('/health', async (_req, res) => {
-  const db = await checkDatabaseHealth();
+let cachedCheck: ReturnType<typeof checkDatabaseHealth> | undefined;
+let expiresAt = 0;
+
+healthRouter.get('/health', async (_req, res, next) => {
+  if (!cachedCheck || Date.now() >= expiresAt) {
+    cachedCheck = checkDatabaseHealth();
+    expiresAt = Date.now() + 5000;
+  }
+  const db = await cachedCheck.catch(error => { next(error); return null; });
+  if (!db) return;
   const googleAuthConfigured = Boolean(
     process.env.GOOGLE_CLIENT_ID?.trim() ||
       process.env.VITE_GOOGLE_CLIENT_ID?.trim()

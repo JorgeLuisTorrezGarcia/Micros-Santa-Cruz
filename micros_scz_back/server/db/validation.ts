@@ -31,6 +31,14 @@ export function slugifyCategory(name: string): string {
     .slice(0, 48);
 }
 
+export const chatSchema = z.strictObject({
+  message: z.string().trim().min(1).max(2000),
+  history: z.array(z.strictObject({
+    role: z.enum(['user', 'model']),
+    content: z.string().trim().min(1).max(2000),
+  })).max(6).default([]),
+});
+
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2, 'Mínimo 2 caracteres').max(60, 'Máximo 60 caracteres'),
   iconKey: z
@@ -137,7 +145,7 @@ export const businessSnapshotSchema = z
 
 export const createBusinessSchema = businessSnapshotSchema;
 
-export const updatePlaceSchema = z.object({
+export const updatePlaceSchema = z.strictObject({
   name: z.string().trim().min(2).max(120).optional(),
   categoryId: z.string().uuid().optional(),
   lat: z
@@ -155,7 +163,7 @@ export const updatePlaceSchema = z.object({
   addressDir: z.string().trim().max(200).optional().nullable(),
   description: z.string().trim().max(500).optional().nullable(),
   visibility: z.enum(['private', 'public_pending']).optional(),
-});
+}).refine(data => Object.keys(data).length > 0, { message: 'Indica al menos un cambio.' });
 
 export const createFavoriteSchema = z
   .object({
@@ -163,11 +171,11 @@ export const createFavoriteSchema = z
     title: z.string().trim().min(2).max(140),
     routeId: z.string().trim().max(100).optional().nullable(),
     originName: z.string().trim().max(140).optional().nullable(),
-    originLat: z.number().optional().nullable(),
-    originLon: z.number().optional().nullable(),
+    originLat: z.number().min(SCZ_BOUNDS.minLat).max(SCZ_BOUNDS.maxLat).optional().nullable(),
+    originLon: z.number().min(SCZ_BOUNDS.minLon).max(SCZ_BOUNDS.maxLon).optional().nullable(),
     destName: z.string().trim().max(140).optional().nullable(),
-    destLat: z.number().optional().nullable(),
-    destLon: z.number().optional().nullable(),
+    destLat: z.number().min(SCZ_BOUNDS.minLat).max(SCZ_BOUNDS.maxLat).optional().nullable(),
+    destLon: z.number().min(SCZ_BOUNDS.minLon).max(SCZ_BOUNDS.maxLon).optional().nullable(),
     tripSummary: z.string().trim().max(240).optional().nullable(),
   })
   .superRefine((val, ctx) => {
@@ -252,7 +260,7 @@ export const createTransportComplaintSchema = z
       .nullable(),
     locationAccuracyMeters: z.number().positive().max(10000).optional().nullable(),
     stopReference: z.string().trim().max(160).optional().nullable(),
-    fareAmount: z.number().positive().max(1000).optional().nullable(),
+    fareAmount: z.number().positive().max(1000).multipleOf(0.01, 'Usa como máximo dos decimales.').optional().nullable(),
     description: z.string().trim().min(5).max(2000),
   })
   .superRefine((value, context) => {

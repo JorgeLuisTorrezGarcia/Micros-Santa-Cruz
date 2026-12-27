@@ -1,3 +1,5 @@
+import { paginate, PAGE_SIZE, hasMore } from '../middleware/pagination.ts';
+import { validateId } from '../middleware/params.ts';
 import { Router } from 'express';
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
@@ -6,11 +8,12 @@ import { createFavoriteSchema } from '../db/validation.ts';
 import { requireAuth } from '../middleware/auth.ts';
 
 export const favoritesRouter = Router();
+favoritesRouter.param('id', validateId);
 
-favoritesRouter.get('/', requireAuth, async (req, res) => {
+favoritesRouter.get('/', requireAuth, paginate, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 
@@ -19,9 +22,9 @@ favoritesRouter.get('/', requireAuth, async (req, res) => {
       .select()
       .from(favoriteRoutes)
       .where(eq(favoriteRoutes.userId, req.user!.id))
-      .orderBy(desc(favoriteRoutes.createdAt));
+      .orderBy(desc(favoriteRoutes.createdAt), favoriteRoutes.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
-    res.json({ favorites: rows });
+    res.json({ hasMore: hasMore(rows), favorites: rows });
   } catch (err: unknown) {
     console.error('[Favorites] GET error:', err);
     res.status(500).json({ error: 'Error cargando rutas favoritas.' });
@@ -31,7 +34,7 @@ favoritesRouter.get('/', requireAuth, async (req, res) => {
 favoritesRouter.post('/', requireAuth, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 
@@ -91,7 +94,7 @@ favoritesRouter.post('/', requireAuth, async (req, res) => {
 favoritesRouter.delete('/:id', requireAuth, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 

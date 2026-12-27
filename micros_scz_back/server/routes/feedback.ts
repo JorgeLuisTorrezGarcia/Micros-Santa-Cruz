@@ -1,3 +1,4 @@
+import { paginate, PAGE_SIZE, hasMore } from '../middleware/pagination.ts';
 import { Router } from 'express';
 import { desc, eq } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
@@ -13,7 +14,7 @@ feedbackRouter.post('/', optionalAuth, async (req, res) => {
     res.status(503).json({
       offlineFallback: true,
       error:
-        'PostgreSQL no está configurado aún en el backend. Conecta DATABASE_URL para guardar feedback.',
+        'El servicio no está disponible temporalmente.',
     });
     return;
   }
@@ -47,10 +48,10 @@ feedbackRouter.post('/', optionalAuth, async (req, res) => {
   }
 });
 
-feedbackRouter.get('/mine', requireAuth, async (req, res) => {
+feedbackRouter.get('/mine', requireAuth, paginate, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 
@@ -59,9 +60,9 @@ feedbackRouter.get('/mine', requireAuth, async (req, res) => {
       .select()
       .from(feedback)
       .where(eq(feedback.userId, req.user!.id))
-      .orderBy(desc(feedback.createdAt));
+      .orderBy(desc(feedback.createdAt), feedback.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
-    res.json({ items: rows });
+    res.json({ hasMore: hasMore(rows), items: rows });
   } catch (err: unknown) {
     console.error('[Feedback] GET /mine error:', err);
     res.status(500).json({ error: 'Error cargando tus reportes.' });

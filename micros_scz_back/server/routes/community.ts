@@ -1,3 +1,5 @@
+import { paginate, PAGE_SIZE, hasMore } from '../middleware/pagination.ts';
+import { validateId } from '../middleware/params.ts';
 import { Router } from 'express';
 import { and, desc, eq, ne, or } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
@@ -15,6 +17,7 @@ import {
 import { optionalAuth, requireAuth } from '../middleware/auth.ts';
 
 export const communityRouter = Router();
+communityRouter.param('id', validateId);
 
 const STATIC_BASE_CATEGORY_NAMES = new Set([
   'oficinas de gobierno',
@@ -47,7 +50,7 @@ function isBaseStaticCategory(name: string): boolean {
   return STATIC_BASE_CATEGORY_NAMES.has(normalized);
 }
 
-communityRouter.get('/community/bootstrap', optionalAuth, async (req, res) => {
+communityRouter.get('/community/bootstrap', optionalAuth, paginate, async (req, res) => {
   const db = getDb();
   if (!db) {
     res.json({
@@ -76,7 +79,7 @@ communityRouter.get('/community/bootstrap', optionalAuth, async (req, res) => {
             )
           : eq(placeCategories.status, 'approved')
       )
-      .orderBy(placeCategories.name);
+      .orderBy(placeCategories.name, placeCategories.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const placeRows = await db
       .select({
@@ -105,17 +108,17 @@ communityRouter.get('/community/bootstrap', optionalAuth, async (req, res) => {
             )
           : eq(places.visibility, 'public_approved')
       )
-      .orderBy(desc(places.createdAt));
+      .orderBy(desc(places.createdAt), places.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const favRows = userId
       ? await db
           .select()
           .from(favoriteRoutes)
           .where(eq(favoriteRoutes.userId, userId))
-          .orderBy(desc(favoriteRoutes.createdAt))
+          .orderBy(desc(favoriteRoutes.createdAt), favoriteRoutes.id).limit(PAGE_SIZE).offset(res.locals.offset)
       : [];
 
-    res.json({
+    res.json({ hasMore: hasMore(categoryRows, placeRows, favRows),
       dbConfigured: true,
       categories: categoryRows,
       places: placeRows.map((p) => ({
@@ -153,7 +156,7 @@ communityRouter.post('/categories', requireAuth, async (req, res) => {
   if (!db) {
     res.status(503).json({
       offlineFallback: true,
-      error: 'Base de datos PostgreSQL no configurada.',
+      error: 'El servicio no está disponible temporalmente.',
     });
     return;
   }
@@ -208,12 +211,17 @@ communityRouter.post('/categories', requireAuth, async (req, res) => {
   }
 });
 
+function canUseCategory(category: typeof placeCategories.$inferSelect | undefined, userId: string) {
+  return category && (category.status === 'approved' ||
+    (category.status === 'pending' && category.createdByUserId === userId));
+}
+
 communityRouter.post('/places', requireAuth, async (req, res) => {
   const db = getDb();
   if (!db) {
     res.status(503).json({
       offlineFallback: true,
-      error: 'Base de datos PostgreSQL no configurada.',
+      error: 'El servicio no está disponible temporalmente.',
     });
     return;
   }
@@ -237,7 +245,7 @@ communityRouter.post('/places', requireAuth, async (req, res) => {
         .from(placeCategories)
         .where(eq(placeCategories.id, resolvedCategoryId))
         .limit(1);
-      if (found.length === 0) {
+      if (!canUseCategory(found[0], req.user!.id)) {
         res.status(400).json({ error: 'La categoría seleccionada no existe.' });
         return;
       }
@@ -245,6 +253,10 @@ communityRouter.post('/places', requireAuth, async (req, res) => {
       resolvedCategorySlug = found[0].slug;
     } else if (resolvedCategoryName) {
       const slug = slugifyCategory(resolvedCategoryName);
+      if (!slug) {
+        res.status(400).json({ error: 'Escribe una categoría con letras o números.' });
+        return;
+      }
       const found = await db
         .select()
         .from(placeCategories)
@@ -252,6 +264,10 @@ communityRouter.post('/places', requireAuth, async (req, res) => {
         .limit(1);
 
       if (found.length > 0) {
+        if (!canUseCategory(found[0], req.user!.id)) {
+          res.status(400).json({ error: 'La categoría no está disponible.' });
+          return;
+        }
         resolvedCategoryId = found[0].id;
         resolvedCategoryName = found[0].name;
         resolvedCategorySlug = found[0].slug;
@@ -324,7 +340,7 @@ communityRouter.post('/places', requireAuth, async (req, res) => {
 communityRouter.patch('/places/:id', requireAuth, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 
@@ -352,6 +368,19 @@ communityRouter.patch('/places/:id', requireAuth, async (req, res) => {
     const row = existing[0];
     if (row.ownerUserId !== req.user!.id && req.user!.role !== 'admin') {
       res.status(403).json({ error: 'No tienes permiso para editar este lugar.' });
+      return;
+    }
+
+    if (parsed.data.categoryId !== undefined) {
+      const [category] = await db.select().from(placeCategories)
+        .where(eq(placeCategories.id, parsed.data.categoryId)).limit(1);
+      if (!canUseCategory(category, req.user!.id)) {
+        res.status(400).json({ error: 'La categoría no está disponible.' });
+        return;
+      }
+    }
+    if (Object.entries(parsed.data).every(([key, value]) => row[key as keyof typeof row] === value)) {
+      res.json({ place: row });
       return;
     }
 
@@ -395,7 +424,7 @@ communityRouter.patch('/places/:id', requireAuth, async (req, res) => {
 communityRouter.delete('/places/:id', requireAuth, async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 

@@ -12,18 +12,18 @@ import {
 export const authRouter = Router();
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
-function sessionCookieOptions() {
+export function sessionCookieOptions() {
   const isProduction = process.env.NODE_ENV === 'production';
   return {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? ('none' as const) : ('lax' as const),
+    sameSite: isProduction && process.env.SESSION_CROSS_SITE === 'true' ? ('none' as const) : ('lax' as const),
     path: '/',
   };
 }
 
 async function handleGoogleSignIn(idToken: unknown, res: Response) {
-  if (!idToken || typeof idToken !== 'string') {
+  if (typeof idToken !== 'string' || !idToken.trim() || idToken.length > 8192) {
     return { status: 400, body: { error: 'Token de Google requerido.' } };
   }
 
@@ -32,8 +32,7 @@ async function handleGoogleSignIn(idToken: unknown, res: Response) {
       status: 503,
       body: {
         offlineFallback: true,
-        error:
-          'PostgreSQL no está configurado en el servidor API (DATABASE_URL). Las cuentas se activarán al conectar Supabase o Neon.',
+        error: 'El inicio de sesión no está disponible temporalmente.',
       },
     };
   }
@@ -46,13 +45,12 @@ async function handleGoogleSignIn(idToken: unknown, res: Response) {
     return {
       status: 501,
       body: {
-        error:
-          'GOOGLE_CLIENT_ID no configurado en el backend API.',
+        error: 'El inicio de sesión no está disponible temporalmente.',
       },
     };
   }
 
-  const profile = await verifyGoogleIdToken(idToken);
+  const profile = await verifyGoogleIdToken(idToken.trim()).catch(() => null);
   if (!profile) {
     return {
       status: 401,
@@ -75,33 +73,12 @@ async function handleGoogleSignIn(idToken: unknown, res: Response) {
   };
 }
 
-authRouter.post('/session', async (req, res) => {
+authRouter.post(['/session', '/google'], async (req, res) => {
   try {
     const result = await handleGoogleSignIn(req.body?.idToken, res);
     res.status(result.status).json(result.body);
-  } catch (err: unknown) {
-    console.error('[Auth] /api/auth/session error:', err);
-    res.status(401).json({
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Error verificando sesión con Google.',
-    });
-  }
-});
-
-authRouter.post('/google', async (req, res) => {
-  try {
-    const result = await handleGoogleSignIn(req.body?.idToken, res);
-    res.status(result.status).json(result.body);
-  } catch (err: unknown) {
-    console.error('[Auth] /api/auth/google error:', err);
-    res.status(401).json({
-      error:
-        err instanceof Error
-          ? err.message
-          : 'Error verificando sesión con Google.',
-    });
+  } catch {
+    res.status(503).json({ error: 'No pudimos iniciar sesión. Inténtalo más tarde.' });
   }
 });
 

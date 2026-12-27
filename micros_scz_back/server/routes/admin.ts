@@ -1,3 +1,6 @@
+import { paginate, PAGE_SIZE, hasMore } from '../middleware/pagination.ts';
+import { withBusinessDetails } from '../db/business-details.ts';
+import { validateId } from '../middleware/params.ts';
 import { Router } from 'express';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
@@ -19,13 +22,14 @@ import {
 import { requireAdmin, requireAuth } from '../middleware/auth.ts';
 
 export const adminRouter = Router();
+adminRouter.param('id', validateId);
 
 adminRouter.use(requireAuth, requireAdmin);
 
-adminRouter.get('/moderation', async (_req, res) => {
+adminRouter.get('/moderation', paginate, async (_req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 
@@ -49,13 +53,13 @@ adminRouter.get('/moderation', async (_req, res) => {
       .innerJoin(placeCategories, eq(places.categoryId, placeCategories.id))
       .innerJoin(users, eq(places.ownerUserId, users.id))
       .where(eq(places.visibility, 'public_pending'))
-      .orderBy(desc(places.createdAt));
+      .orderBy(desc(places.createdAt), places.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const pendingCategories = await db
       .select()
       .from(placeCategories)
       .where(eq(placeCategories.status, 'pending'))
-      .orderBy(desc(placeCategories.createdAt));
+      .orderBy(desc(placeCategories.createdAt), placeCategories.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const pendingBusinessRows = await db
       .select({
@@ -73,32 +77,8 @@ adminRouter.get('/moderation', async (_req, res) => {
       .from(businesses)
       .innerJoin(users, eq(businesses.ownerUserId, users.id))
       .where(eq(businesses.status, 'pending'))
-      .orderBy(desc(businesses.createdAt));
-    const pendingBusinesses = await Promise.all(
-      pendingBusinessRows.map(async (business) => {
-        const [locations, offers] = await Promise.all([
-          db
-            .select({
-              name: businessLocations.name,
-              lat: businessLocations.lat,
-              lon: businessLocations.lon,
-              addressDir: businessLocations.addressDir,
-            })
-            .from(businessLocations)
-            .where(eq(businessLocations.businessId, business.id)),
-          db
-            .select({
-              id: businessOffers.id,
-              name: businessOffers.name,
-              type: businessOffers.type,
-              tags: businessOffers.tags,
-            })
-            .from(businessOffers)
-            .where(eq(businessOffers.businessId, business.id)),
-        ]);
-        return { ...business, locations, offers };
-      })
-    );
+      .orderBy(desc(businesses.createdAt), businesses.id).limit(PAGE_SIZE).offset(res.locals.offset);
+    const pendingBusinesses = await withBusinessDetails(db, pendingBusinessRows);
     const publicBusinesses = await db
       .select({
         id: businesses.id,
@@ -108,8 +88,7 @@ adminRouter.get('/moderation', async (_req, res) => {
       })
       .from(businesses)
       .where(eq(businesses.status, 'public_approved'))
-      .orderBy(desc(businesses.updatedAt))
-      .limit(100);
+      .orderBy(desc(businesses.updatedAt), businesses.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const pendingBusinessRevisions = await db
       .select({
@@ -125,7 +104,7 @@ adminRouter.get('/moderation', async (_req, res) => {
       .innerJoin(businesses, eq(businessRevisions.businessId, businesses.id))
       .innerJoin(users, eq(businesses.ownerUserId, users.id))
       .where(eq(businessRevisions.status, 'pending'))
-      .orderBy(desc(businessRevisions.createdAt));
+      .orderBy(desc(businessRevisions.createdAt), businessRevisions.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const openFeedback = await db
       .select({
@@ -140,15 +119,15 @@ adminRouter.get('/moderation', async (_req, res) => {
       })
       .from(feedback)
       .where(ne(feedback.status, 'resolved'))
-      .orderBy(desc(feedback.createdAt));
+      .orderBy(desc(feedback.createdAt), feedback.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
     const openComplaints = await db
       .select()
       .from(transportComplaints)
       .where(ne(transportComplaints.status, 'resolved'))
-      .orderBy(desc(transportComplaints.createdAt));
+      .orderBy(desc(transportComplaints.createdAt), transportComplaints.id).limit(PAGE_SIZE).offset(res.locals.offset);
 
-    res.json({
+    res.json({ hasMore: hasMore(pendingPlaces, pendingCategories, pendingBusinesses, publicBusinesses, pendingBusinessRevisions, openFeedback, openComplaints),
       pendingPlaces,
       pendingCategories,
       pendingBusinesses,
@@ -166,7 +145,7 @@ adminRouter.get('/moderation', async (_req, res) => {
 adminRouter.patch('/moderation/:entity/:id', async (req, res) => {
   const db = getDb();
   if (!db) {
-    res.status(503).json({ offlineFallback: true, error: 'Base de datos no configurada.' });
+    res.status(503).json({ offlineFallback: true, error: 'El servicio no está disponible temporalmente.' });
     return;
   }
 

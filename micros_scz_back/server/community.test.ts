@@ -100,6 +100,8 @@ test('CORS whitelist enforces ALLOWED_ORIGINS while allowing localhost dev', () 
 });
 
 test('Decoupled API server boots cleanly without DATABASE_URL and enforces auth', async () => {
+  const oldSecret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = 'test-only-private-key-for-session-tests';
   const originalDbUrl = process.env.DATABASE_URL;
   const originalAllowedOrigins = process.env.ALLOWED_ORIGINS;
   delete process.env.DATABASE_URL;
@@ -205,6 +207,8 @@ test('Decoupled API server boots cleanly without DATABASE_URL and enforces auth'
     assert.match(logoutRes.headers.get('set-cookie') || '', /HttpOnly/i);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (oldSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = oldSecret;
     if (originalDbUrl !== undefined) {
       process.env.DATABASE_URL = originalDbUrl;
     }

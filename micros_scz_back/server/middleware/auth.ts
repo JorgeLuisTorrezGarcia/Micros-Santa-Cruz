@@ -4,7 +4,6 @@ import { OAuth2Client } from 'google-auth-library';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import { users } from '../db/schema.ts';
-import { isOriginAllowed, parseAllowedOrigins } from './cors.ts';
 
 export const SESSION_COOKIE_NAME = 'scz_session';
 
@@ -26,15 +25,12 @@ declare global {
   }
 }
 
-const EPHEMERAL_FALLBACK_SECRET = crypto.randomBytes(32).toString('hex');
-
-function getSessionSecret(): string {
-  return (
-    (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) ||
-    (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
-      ? crypto.createHash('sha256').update(process.env.APP_URL).digest('hex')
-      : EPHEMERAL_FALLBACK_SECRET)
-  );
+export function getSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (!secret || Buffer.byteLength(secret) < 32 || secret.startsWith('reemplaza-con-')) {
+    throw new Error('Configura SESSION_SECRET con una clave privada aleatoria de al menos 32 bytes.');
+  }
+  return secret;
 }
 
 function getGoogleClient(): OAuth2Client | null {
@@ -45,20 +41,14 @@ function getGoogleClient(): OAuth2Client | null {
   return new OAuth2Client(clientId);
 }
 
-export function isAdminEmail(email: string): boolean {
-  const raw = process.env.ADMIN_EMAILS || '';
-  const list = raw
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.trim().toLowerCase());
+export function roleForGoogleEmail(email: string): AuthenticatedUser['role'] {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  return adminEmail && email.trim().toLowerCase() === adminEmail ? 'admin' : 'user';
 }
 
 export interface SessionTokenPayload {
   uid: string;
   sub: string;
-  email: string;
-  role: 'user' | 'admin';
   exp: number;
 }
 
@@ -66,8 +56,6 @@ export function signSessionToken(user: AuthenticatedUser, ttlSeconds = 60 * 60 *
   const payload: SessionTokenPayload = {
     uid: user.id,
     sub: user.googleSub,
-    email: user.email,
-    role: user.role,
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -124,7 +112,7 @@ export async function verifyGoogleIdToken(idToken: string): Promise<{
     audience,
   });
   const payload = ticket.getPayload();
-  if (!payload || !payload.sub || !payload.email) {
+  if (!payload || !payload.sub || !payload.email || payload.email_verified !== true) {
     return null;
   }
 
@@ -153,20 +141,17 @@ export async function upsertGoogleUserInDb(profile: {
     .where(eq(users.googleSub, profile.sub))
     .limit(1);
 
-  const shouldPromoteAdmin = isAdminEmail(profile.email);
+  const role = roleForGoogleEmail(profile.email);
 
   if (existing.length > 0) {
     const row = existing[0];
-    const nextRole: 'user' | 'admin' =
-      shouldPromoteAdmin || row.role === 'admin' ? 'admin' : 'user';
-
     const [updated] = await db
       .update(users)
       .set({
         email: profile.email,
         displayName: profile.displayName,
         avatarUrl: profile.avatarUrl,
-        role: nextRole,
+        role,
         updatedAt: new Date(),
       })
       .where(eq(users.id, row.id))
@@ -189,7 +174,7 @@ export async function upsertGoogleUserInDb(profile: {
       email: profile.email,
       displayName: profile.displayName,
       avatarUrl: profile.avatarUrl,
-      role: shouldPromoteAdmin ? 'admin' : 'user',
+      role,
     })
     .returning();
 
@@ -223,18 +208,19 @@ async function resolveBearerUser(req: Request): Promise<AuthenticatedUser | null
       .limit(1);
     if (rows.length === 0) return null;
     const u = rows[0];
+    if (u.googleSub !== session.sub) return null;
     return {
       id: u.id,
       googleSub: u.googleSub,
       email: u.email,
       displayName: u.displayName,
       avatarUrl: u.avatarUrl,
-      role: u.role,
+      role: roleForGoogleEmail(u.email),
     };
   }
 
   // 2) Try verifying directly as Google ID token (3-segment JWT)
-  if (token.split('.').length === 3 && db) {
+  if (bearerToken && token.length <= 8192 && token.split('.').length === 3 && db) {
     try {
       const profile = await verifyGoogleIdToken(token);
       if (profile) {
@@ -262,8 +248,13 @@ function getSessionCookie(req: Request): string | null {
   return null;
 }
 
-function isSafeMethod(method: string): boolean {
-  return method === 'GET' || method === 'HEAD' || method === 'OPTIONS';
+export function enforceCookieOrigin(req: Request, res: Response, next: NextFunction) {
+  // The CORS middleware already checked any supplied Origin against the same allowlist.
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && getSessionCookie(req) && !req.headers.origin) {
+    res.status(403).json({ error: 'Origen requerido para esta sesión.' });
+    return;
+  }
+  next();
 }
 
 export async function optionalAuth(
@@ -286,24 +277,6 @@ export async function requireAuth(
   next: NextFunction
 ): Promise<void> {
   try {
-    if (
-      !isSafeMethod(req.method) &&
-      getSessionCookie(req)
-    ) {
-      const origin = req.headers.origin?.trim().replace(/\/+$/, '');
-      const allowedOrigins = parseAllowedOrigins(
-        process.env.ALLOWED_ORIGINS,
-        process.env.APP_URL
-      );
-      const isLocalDevelopmentOrigin =
-        origin !== undefined &&
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-      if (!origin || (!allowedOrigins.includes(origin) && !isLocalDevelopmentOrigin)) {
-        res.status(403).json({ error: 'Origen no autorizado para esta sesión.' });
-        return;
-      }
-    }
-
     const user = req.user ?? (await resolveBearerUser(req));
     if (!user) {
       res.status(401).json({
