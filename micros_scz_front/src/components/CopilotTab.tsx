@@ -668,23 +668,29 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
                   {location.addressDir || `${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}`}
                 </p>
               ))}
+              {business.offers.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {business.offers.map((offer) => (
+                    <li key={offer.id} className="text-[10px] text-slate-300">
+                      <span className="font-medium text-slate-100">{offer.name}</span>
+                      <span className="text-slate-500">
+                        {' · '}
+                        {offer.type === 'product' ? 'Producto' : 'Servicio'}
+                      </span>
+                      {offer.tags.length > 0 && (
+                        <span className="text-slate-400"> · {offer.tags.join(', ')}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
                 {business.websiteUrl && (
                   <a href={business.websiteUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
                     Sitio web
                   </a>
                 )}
-                {business.catalogUrl && (
-                  <a href={business.catalogUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
-                    Catálogo
-                  </a>
-                )}
                 {business.phone && <span className="text-slate-300">{business.phone}</span>}
-                {business.whatsappUrl && (
-                  <a href={business.whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-300 hover:underline">
-                    WhatsApp
-                  </a>
-                )}
               </div>
             </article>
           ))}

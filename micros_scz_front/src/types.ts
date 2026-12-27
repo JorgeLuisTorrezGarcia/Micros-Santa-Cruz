@@ -192,6 +192,19 @@ export type BusinessStatus =
   | 'rejected'
   | 'archived';
 
+export type BusinessOfferType = 'product' | 'service';
+
+export interface BusinessOfferInput {
+  name: string;
+  type: BusinessOfferType;
+  tags: string[];
+}
+
+export interface BusinessOfferItem extends BusinessOfferInput {
+  id: string;
+  businessId: string;
+}
+
 export interface BusinessLocationInput {
   name: string | null;
   lat: number;
@@ -204,10 +217,9 @@ export interface BusinessProfileInput {
   category: BusinessCategory;
   description: string | null;
   websiteUrl: string | null;
-  catalogUrl: string | null;
   phone: string | null;
-  whatsappUrl: string | null;
   locations: BusinessLocationInput[];
+  offers: BusinessOfferInput[];
 }
 
 export interface BusinessLocationItem extends BusinessLocationInput {
@@ -229,6 +241,7 @@ export interface BusinessOwnerItem extends BusinessProfileInput {
   createdAt: string;
   updatedAt: string;
   locations: BusinessLocationItem[];
+  offers: BusinessOfferItem[];
   pendingRevision: BusinessRevisionItem | null;
 }
 
@@ -238,10 +251,9 @@ export interface BusinessSearchResult {
   category: BusinessCategory;
   description: string | null;
   websiteUrl: string | null;
-  catalogUrl: string | null;
   phone: string | null;
-  whatsappUrl: string | null;
   locations: BusinessLocationItem[];
+  offers: BusinessOfferItem[];
 }
 
 export interface PlaceCategoryItem {
@@ -389,9 +401,7 @@ export interface ModerationQueue {
     category: BusinessCategory;
     description: string | null;
     websiteUrl: string | null;
-    catalogUrl: string | null;
     phone: string | null;
-    whatsappUrl: string | null;
     ownerName: string;
     ownerEmail: string;
     createdAt: string;
@@ -401,6 +411,7 @@ export interface ModerationQueue {
       lon: number;
       addressDir: string | null;
     }>;
+    offers: BusinessOfferItem[];
   }>;
   publicBusinesses: Array<{
     id: string;

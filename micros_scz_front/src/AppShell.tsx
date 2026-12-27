@@ -33,6 +33,8 @@ import {
   ShieldCheck,
   MessageSquarePlus,
   Siren,
+  Menu,
+  CircleHelp,
   X,
 } from 'lucide-react';
 import { useAppController } from './useAppController.ts';
@@ -59,13 +61,141 @@ const tabsConfig = [
     { id: 'business', label: 'Mi negocio', icon: Store },
   ] as const;
 
+function MobileHeaderMenu({ controller }: AppShellProps) {
+  const { user, setIsAuthModalOpen, setActiveTab, setMobileDrawerHeight, setIsModerationOpen,
+    handleOpenTransportComplaint, handleOpenFeedback, setIsHelpOpen } = controller;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) dialogRef.current?.close();
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [isOpen]);
+
+  const actions = [
+    {
+      id: 'auth',
+      label: user ? user.displayName : 'Iniciar sesión',
+      icon: user?.avatarUrl
+        ? <img src={user.avatarUrl} alt="" className="size-6 rounded-full object-cover" />
+        : <User className="size-5" />,
+      onSelect: () => setIsAuthModalOpen(true),
+    },
+    {
+      id: 'business',
+      label: 'Mi negocio',
+      icon: <Store className="size-5" />,
+      onSelect: () => {
+        setActiveTab('business');
+        setMobileDrawerHeight('half');
+      },
+    },
+    ...(user?.role === 'admin' ? [{
+      id: 'moderation',
+      label: 'Moderación',
+      icon: <ShieldCheck className="size-5" />,
+      onSelect: () => setIsModerationOpen(true),
+    }] : []),
+    {
+      id: 'transport-complaint',
+      label: 'Denunciar un incidente',
+      icon: <Siren className="size-5 text-amber-300" />,
+      onSelect: handleOpenTransportComplaint,
+    },
+    {
+      id: 'feedback',
+      label: 'Enviar comentarios',
+      icon: <MessageSquarePlus className="size-5" />,
+      onSelect: () => handleOpenFeedback('app', ''),
+    },
+    {
+      id: 'help',
+      label: 'Guía y ayuda',
+      icon: <CircleHelp className="size-5" />,
+      onSelect: () => setIsHelpOpen(true),
+    },
+  ];
+
+  return (
+    <div className="flex-none md:hidden">
+      <button
+        type="button"
+        data-testid="header-menu-mobile"
+        aria-haspopup="dialog"
+        aria-controls="mobile-header-menu"
+        aria-expanded={isOpen}
+        onClick={() => {
+          dialogRef.current?.showModal();
+          setIsOpen(true);
+        }}
+        className="flex h-11 items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 text-sm font-semibold text-slate-100 active:bg-slate-700 focus-visible:outline-emerald-400"
+      >
+        <Menu aria-hidden="true" className="size-5 text-emerald-400" />
+        Menú
+      </button>
+      <dialog
+        ref={dialogRef}
+        id="mobile-header-menu"
+        aria-labelledby="mobile-header-menu-title"
+        onClose={() => setIsOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="fixed inset-auto top-[calc(env(safe-area-inset-top)+0.375rem)] right-3 m-0 max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-0.75rem)] w-[min(20rem,calc(100vw-1.5rem))] max-w-none overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl backdrop:bg-slate-950/55"
+      >
+        <div>
+          <div className="sticky top-0 flex items-center justify-between border-b border-slate-800 bg-slate-900 py-1 pr-1.5 pl-5">
+            <h2 id="mobile-header-menu-title" className="font-bold">Menú</h2>
+            <button
+              type="button"
+              aria-label="Cerrar menú"
+              onClick={() => dialogRef.current?.close()}
+              className="grid size-11 place-items-center rounded-xl text-slate-300 active:bg-slate-800 focus-visible:outline-emerald-400"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+          <div className="p-2">
+            {actions.map(({ id, label, icon, onSelect }) => (
+              <button
+                key={id}
+                type="button"
+                data-testid={`${id}-button-mobile`}
+                onClick={() => {
+                  dialogRef.current?.close();
+                  onSelect();
+                }}
+                className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-slate-800 active:bg-slate-700 focus-visible:outline-emerald-400"
+              >
+                <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center text-emerald-400">{icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{label}</span>
+                  {id === 'auth' && (
+                    <span className="block text-xs font-medium text-slate-400">{user ? 'Mi cuenta' : 'Con Google'}</span>
+                  )}
+                </span>
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-500" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </dialog>
+    </div>
+  );
+}
+
 function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
-  const { stats, activeTab, setActiveTab, isSidebarCollapsed, setIsSidebarCollapsed, isLoading, user, setIsModerationOpen, handleOpenFeedback, handleOpenTransportComplaint, setIsAuthModalOpen, setIsHelpOpen, setMobileDrawerHeight } = controller;
+  const { stats, activeTab, setActiveTab, isSidebarCollapsed, setIsSidebarCollapsed, isLoading, user, setIsModerationOpen, handleOpenFeedback, handleOpenTransportComplaint, setIsAuthModalOpen, setIsHelpOpen } = controller;
   return (
     <>
       {/* Top Navbar */}
       <header className="relative z-30 flex flex-none flex-row items-center justify-between bg-slate-900/95 px-3 pt-[env(safe-area-inset-top)] shadow-md backdrop-blur-md border-b border-slate-800 select-none md:h-14 md:px-4 md:pt-0">
-        <div className="flex h-14 min-w-0 flex-1 items-center gap-3 md:flex-none">
+        <div className="flex h-14 min-w-0 flex-1 items-center gap-2 md:flex-none md:gap-3">
           <div
             role="img"
             aria-label="SIMU"
@@ -74,8 +204,9 @@ function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
           >
             <SimuNavidenoIcon className="w-6 h-6" />
           </div>
-          <span className="inline-flex md:hidden text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-white-400 border border-emerald-500/30">
-            Santa Cruz 
+          <span className="flex min-w-0 items-center gap-2 pr-2 md:hidden">
+            <span aria-hidden="true" className="font-bold tracking-tight text-white">SIMU</span>
+            <span className="truncate text-xs font-medium text-slate-300">Santa Cruz</span>
           </span>
           <div className="hidden min-w-0 md:block">
             <div className="flex items-center gap-2">
@@ -198,80 +329,7 @@ function AppHeader({ controller, tabsConfig }: AppNavigationProps) {
           </button>
         </div>
 
-        <div className="flex flex-none items-center gap-1 md:hidden">
-          {user?.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setIsModerationOpen(true)}
-              data-testid="moderation-button-mobile"
-              className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-emerald-700/70 bg-emerald-950/60 text-emerald-200 transition hover:bg-emerald-900"
-              aria-label="Abrir moderación"
-              title="Moderar solicitudes"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('business');
-              setMobileDrawerHeight('half');
-            }}
-            data-testid="business-button-mobile"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-emerald-800/70 bg-emerald-950/60 text-emerald-200 transition hover:bg-emerald-900"
-            aria-label="Abrir Mi negocio"
-            title="Mi negocio"
-          >
-            <Store className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenTransportComplaint}
-            data-testid="transport-complaint-button-mobile"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-amber-800/70 bg-amber-950/70 text-amber-100 transition hover:bg-amber-900"
-            aria-label="Denunciar un incidente"
-          >
-            <Siren className="h-3.5 w-3.5 flex-none text-amber-300" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleOpenFeedback('app', '')}
-            data-testid="feedback-button-mobile"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 transition hover:bg-slate-700"
-            aria-label="Enviar feedback"
-          >
-            <MessageSquarePlus className="h-3.5 w-3.5 flex-none text-emerald-400" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsAuthModalOpen(true)}
-            data-testid="auth-button-mobile"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 transition hover:bg-slate-700"
-            title={user ? `Cuenta: ${user.displayName}` : 'Iniciar sesión con Google'}
-            aria-label={user ? `Cuenta: ${user.displayName}` : 'Iniciar sesión'}
-          >
-            {user?.avatarUrl ? (
-              <img
-                src={user.avatarUrl}
-                alt=""
-                className="h-3.5 w-3.5 flex-none rounded-full object-cover"
-              />
-            ) : (
-              <User className="h-3.5 w-3.5 flex-none text-emerald-400" />
-            )}
-          </button>
-          {user?.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setIsModerationOpen(true)}
-              data-testid="moderation-button-mobile"
-              className="flex h-10 w-10 flex-none items-center justify-center rounded-xl border border-emerald-700/70 bg-emerald-950/80 text-emerald-300 transition hover:bg-emerald-900"
-              aria-label="Moderar reportes"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 flex-none" />
-            </button>
-          )}
-        </div>
+        <MobileHeaderMenu controller={controller} />
       </header>
     </>
   );

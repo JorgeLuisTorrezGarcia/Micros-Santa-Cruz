@@ -204,10 +204,20 @@ function ModerationQueueContent({
                           <p className="text-[11px] text-slate-300">{business.description}</p>
                         )}
                         <p className="text-[10px] text-slate-400">
-                          {[business.phone, business.websiteUrl, business.catalogUrl, business.whatsappUrl]
+                          {[business.phone, business.websiteUrl]
                             .filter(Boolean)
                             .join(' · ') || 'Sin contacto o enlaces informados'}
                         </p>
+                        {business.offers.length > 0 && (
+                          <ul className="space-y-0.5 text-[10px] text-slate-300">
+                            {business.offers.map((offer) => (
+                              <li key={offer.id}>
+                                {offer.name} · {offer.type === 'product' ? 'Producto' : 'Servicio'}
+                                {offer.tags.length > 0 ? ` · ${offer.tags.join(', ')}` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         <p className="text-[10px] text-slate-400">
                           Propietario: {business.ownerName} · {business.ownerEmail}
                         </p>
@@ -277,10 +287,20 @@ function ModerationQueueContent({
                           ))}
                         </div>
                         <p className="text-[10px] text-slate-400">
-                          {[revision.payload.phone, revision.payload.websiteUrl, revision.payload.catalogUrl, revision.payload.whatsappUrl]
+                          {[revision.payload.phone, revision.payload.websiteUrl]
                             .filter(Boolean)
                             .join(' · ') || 'Sin contacto o enlaces informados'}
                         </p>
+                        {revision.payload.offers && revision.payload.offers.length > 0 && (
+                          <ul className="space-y-0.5 text-[10px] text-slate-300">
+                            {revision.payload.offers.map((offer, index) => (
+                              <li key={`${revision.id}-offer-${index}`}>
+                                {offer.name} · {offer.type === 'product' ? 'Producto' : 'Servicio'}
+                                {offer.tags.length > 0 ? ` · ${offer.tags.join(', ')}` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                       <div className="flex shrink-0 gap-1.5">
                         <button
