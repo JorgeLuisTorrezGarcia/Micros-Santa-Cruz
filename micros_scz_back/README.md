@@ -47,6 +47,12 @@ los orígenes locales. En desarrollo se admiten localhost y 127.0.0.1.
 1. Genera una vez `SESSION_SECRET` con `openssl rand -hex 32` y guárdala en el gestor de secretos. Compártela entre réplicas. Rotarla invalida las sesiones anteriores.
 2. Verifica la cuenta Google del administrador y configura su correo exacto en `ADMIN_EMAIL`. El backend solo usa el correo contenido en un ID token de Google verificado; no acepta un correo enviado por el cliente como identidad. El permiso se calcula de nuevo desde el correo guardado para el usuario y el valor actual de `ADMIN_EMAIL` en cada solicitud autenticada, no desde el rol guardado en la cookie. Si `ADMIN_EMAIL` está vacío, ninguna cuenta es administradora. Cambiar o quitar el correo y reiniciar todas las instancias revoca el rol en la siguiente solicitud, incluso si queda una sesión anterior. Al cambiar el correo de la cuenta Google, inicia sesión de nuevo para que el backend actualice el correo verificado de la cuenta. `ADMIN_EMAILS` y `ADMIN_GOOGLE_SUBS` son nombres anteriores y ya no conceden permisos; elimínalos de la configuración de despliegue.
 3. Si usas dos sitios diferentes, por ejemplo Pages y Render, configura `SESSION_CROSS_SITE=true` y prueba inicio y cierre en el navegador de destino. Un navegador puede bloquear las cookies de terceros. Es preferible usar subdominios del mismo sitio.
+
+| Servicio | Dirección |
+|---|---|
+| Frontend en Cloudflare Pages | `simu.vercel.app` |
+| Backend en Render | `simu-api.onrender.com` |
+
 4. Comprueba `/api/health` y el campo `database.connected`. El pool ignora los parámetros SSL de la URL y valida el certificado. Si la CA es privada, proporciona su PEM en `DATABASE_CA_CERT`. Las herramientas CLI de Drizzle usan su propia configuración.
 5. Ajusta las cuotas de `server/app.ts` al tráfico medido. Se aplican por IP y proceso. Para varias réplicas configura un almacén compartido o límites globales en el proxy.
 

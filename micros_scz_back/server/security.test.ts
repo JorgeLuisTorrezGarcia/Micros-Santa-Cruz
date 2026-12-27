@@ -10,12 +10,33 @@ import { parseAllowedOrigins, isOriginAllowed } from './middleware/cors.ts';
 import { sessionCookieOptions } from './routes/auth.ts';
 import { groupByBusiness } from './db/business-details.ts';
 import { hasMore, PAGE_SIZE } from './middleware/pagination.ts';
+import { emailPreferenceSchema } from './db/validation.ts';
+import { geminiEnabled } from './routes/agent.ts';
 
 // node:test isolates this test file. No external provider is contacted.
 process.env.NODE_ENV = 'production';
 process.env.ALLOWED_ORIGINS = 'https://simu.example';
-for (const key of ['DATABASE_URL', 'GEMINI_API_KEY', 'APP_URL', 'TRUST_PROXY_HOPS',
+for (const key of ['DATABASE_URL', 'GEMINI_API_KEY', 'GEMINI_ENABLED', 'APP_URL', 'TRUST_PROXY_HOPS',
   'SESSION_CROSS_SITE', 'DATABASE_SSL', 'DATABASE_CA_CERT', 'SESSION_SECRET']) delete process.env[key];
+
+test('email updates require a current explicit opt-in and never accept a recipient address', () => {
+  const accountId = 'aa623925-6e72-4261-b50a-4e2c63dbe210';
+  const optIn = { accountId, enabled: true, noticeVersion: '2026-12-27' };
+  assert.ok(emailPreferenceSchema.safeParse(optIn).success);
+  assert.ok(emailPreferenceSchema.safeParse({ accountId, enabled: false }).success);
+  for (const data of [{ accountId, enabled: true }, { ...optIn, enabled: 'false' },
+    { ...optIn, noticeVersion: '2025-01-01' }, { ...optIn, email: 'somebody@example.org' }]) {
+    assert.equal(emailPreferenceSchema.safeParse(data).success, false);
+  }
+});
+
+test('an API key alone cannot enable Gemini for the public app', t => {
+  t.after(() => { delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_ENABLED; });
+  process.env.GEMINI_API_KEY = 'placeholder-for-local-test';
+  assert.equal(geminiEnabled(), false);
+  process.env.GEMINI_ENABLED = 'true';
+  assert.equal(geminiEnabled(), true);
+});
 
 test('a public URL cannot supply the session key and rotation invalidates existing sessions', () => {
   process.env.APP_URL = 'https://simu.example';
@@ -109,6 +130,8 @@ test('API enforces shared quotas, private error messages, safe origin checks and
   const addr = server.address();
   assert.ok(addr && typeof addr !== 'string');
   const base = 'http://127.0.0.1:' + addr.port + '/api';
+  assert.equal((await fetch(base + '/auth/email-updates')).status, 401);
+  assert.equal((await fetch(base + '/auth/email-updates', { method: 'PATCH' })).status, 401);
   const post = (path: string, body: string, headers = {}) => fetch(base + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body,
   });

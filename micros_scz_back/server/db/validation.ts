@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { BusinessSnapshot } from './schema.ts';
+import { complaintCategoryEnum, type BusinessSnapshot } from './schema.ts';
+
+export const emailNoticeVersion = '2026-12-27';
+export const emailPreferenceSchema = z.discriminatedUnion('enabled', [
+  z.strictObject({ enabled: z.literal(true), accountId: z.uuid(), noticeVersion: z.literal(emailNoticeVersion) }),
+  z.strictObject({ enabled: z.literal(false), accountId: z.uuid() }),
+]);
 
 // Santa Cruz de la Sierra + surrounding metropolitan bounds
 export const SCZ_BOUNDS = {
@@ -220,15 +226,7 @@ export const createTransportComplaintSchema = z
     lineLabel: z.string().trim().min(1).max(100),
     lineId: z.string().trim().max(120).optional().nullable(),
     internalNumber: z.string().trim().min(1).max(30).optional().nullable(),
-    category: z.enum([
-      'trato_irrespetuoso',
-      'negativa_servicio',
-      'riesgo_peatonal',
-      'conduccion_peligrosa',
-      'cobro_excesivo',
-      'posible_ebriedad',
-      'otro',
-    ]),
+    category: z.enum(complaintCategoryEnum.enumValues),
     direction: z.enum(['ida', 'vuelta', 'no_sabe']).default('no_sabe'),
     occurredAt: z.string().datetime({ offset: true }),
     occurredTimezone: z

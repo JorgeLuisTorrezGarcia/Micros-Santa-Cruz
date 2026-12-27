@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { checkDatabaseHealth } from '../db/index.ts';
+import { geminiEnabled } from './agent.ts';
 
 export const healthRouter = Router();
 
@@ -25,5 +26,6 @@ healthRouter.get('/health', async (_req, res, next) => {
     database: db,
     googleAuthConfigured,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    geminiEnabled: geminiEnabled(),
   });
 });

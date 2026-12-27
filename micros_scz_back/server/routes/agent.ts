@@ -8,9 +8,15 @@ export const agentRouter = Router();
 let cachedAi: GoogleGenAI | null = null;
 let cachedApiKey: string | undefined;
 
-function getAiClient(): GoogleGenAI | null {
+export function geminiEnabled(): boolean {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  return process.env.GEMINI_ENABLED === 'true' && Boolean(apiKey) &&
+    apiKey !== 'MY_GEMINI_API_KEY' && apiKey !== 'TU_API_KEY_DE_GEMINI';
+}
+
+function getAiClient(): GoogleGenAI | null {
+  if (!geminiEnabled()) return null;
+  const apiKey = process.env.GEMINI_API_KEY!.trim();
 
   if (!cachedAi || cachedApiKey !== apiKey) {
     cachedApiKey = apiKey;

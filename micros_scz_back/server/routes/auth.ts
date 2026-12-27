@@ -1,8 +1,13 @@
 import { Router } from 'express';
 import type { Response } from 'express';
-import { isDatabaseConfigured } from '../db/index.ts';
+import { and, eq } from 'drizzle-orm';
+import { getDb, isDatabaseConfigured } from '../db/index.ts';
+import { emailSubscriptions } from '../db/schema.ts';
+import { emailNoticeVersion, emailPreferenceSchema } from '../db/validation.ts';
+import { requestQuota } from '../middleware/limits.ts';
 import {
   optionalAuth,
+  requireAuth,
   SESSION_COOKIE_NAME,
   signSessionToken,
   upsertGoogleUserInDb,
@@ -84,6 +89,48 @@ authRouter.post(['/session', '/google'], async (req, res) => {
 
 authRouter.get('/me', optionalAuth, (req, res) => {
   res.json({ user: req.user ?? null });
+});
+
+authRouter.use('/email-updates', requestQuota(30), requireAuth, (_req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+authRouter.get('/email-updates', async (req, res) => {
+  const db = getDb();
+  if (!db) return res.status(503).json({ error: 'Preferencias no disponibles.' });
+  const { id, email } = req.user!;
+  const [subscription] = await db
+    .select({ userId: emailSubscriptions.userId })
+    .from(emailSubscriptions)
+    .where(and(
+      eq(emailSubscriptions.userId, id),
+      eq(emailSubscriptions.email, email),
+      eq(emailSubscriptions.noticeVersion, emailNoticeVersion)
+    ));
+  res.json({ accountId: id, enabled: Boolean(subscription) });
+});
+
+authRouter.patch('/email-updates', async (req, res) => {
+  const parsed = emailPreferenceSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Revisa la opción y el aviso de correos.' });
+  const { id, email } = req.user!;
+  // A different account may have signed in from another tab.
+  if (parsed.data.accountId !== id) return res.status(409).json({ error: 'La sesión ha cambiado.' });
+  const db = getDb();
+  if (!db) return res.status(503).json({ error: 'Preferencias no disponibles.' });
+
+  if (parsed.data.enabled) {
+    const consent = { email, noticeVersion: parsed.data.noticeVersion };
+    await db.insert(emailSubscriptions).values({ userId: id, ...consent })
+      .onConflictDoUpdate({
+        target: emailSubscriptions.userId,
+        set: { ...consent, subscribedAt: new Date() },
+      });
+  } else {
+    await db.delete(emailSubscriptions).where(eq(emailSubscriptions.userId, id));
+  }
+  res.json({ accountId: id, enabled: parsed.data.enabled });
 });
 
 authRouter.post('/logout', (_req, res) => {

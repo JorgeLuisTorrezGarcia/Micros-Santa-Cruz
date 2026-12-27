@@ -30,6 +30,15 @@ test('transport complaint schema accepts anonymous structured reports', () => {
   }
 });
 
+test('the new categories including positive feedback can be saved without relabeling', () => {
+  for (const category of ['accidente', 'mal_estado', 'sobrecupo', 'ruta_incumplida',
+    'problema_pasaje', 'maltrato', 'discriminacion', 'robo', 'acoso', 'buen_servicio']) {
+    const input = { ...validComplaintPayload(), category };
+    assert.equal(createTransportComplaintSchema.parse(input).category, category);
+  }
+  assert.equal(createTransportComplaintSchema.safeParse({ ...validComplaintPayload(), category: 'inventada' }).success, false);
+});
+
 test('transport complaint schema validates coordinate pairs and local context', () => {
   const partialLocation = createTransportComplaintSchema.safeParse({
     ...validComplaintPayload(),

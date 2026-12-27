@@ -75,6 +75,16 @@ export const complaintCategoryEnum = pgEnum('complaint_category', [
   'cobro_excesivo',
   'posible_ebriedad',
   'otro',
+  'accidente',
+  'mal_estado',
+  'sobrecupo',
+  'ruta_incumplida',
+  'problema_pasaje',
+  'maltrato',
+  'discriminacion',
+  'robo',
+  'acoso',
+  'buen_servicio',
 ]);
 
 export const complaintDirectionEnum = pgEnum('complaint_direction', [
@@ -98,6 +108,14 @@ export const users = pgTable('users', {
   role: userRoleEnum('role').default('user').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// No row means no consent. Keep the accepted address separate from later Google profile changes.
+export const emailSubscriptions = pgTable('email_subscriptions', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  noticeVersion: text('notice_version').notNull(),
+  subscribedAt: timestamp('subscribed_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const placeCategories = pgTable('place_categories', {
