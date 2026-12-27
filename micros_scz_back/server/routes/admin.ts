@@ -5,6 +5,7 @@ import {
   feedback,
   businesses,
   businessLocations,
+  businessOffers,
   businessRevisions,
   placeCategories,
   places,
@@ -63,9 +64,7 @@ adminRouter.get('/moderation', async (_req, res) => {
         category: businesses.category,
         description: businesses.description,
         websiteUrl: businesses.websiteUrl,
-        catalogUrl: businesses.catalogUrl,
         phone: businesses.phone,
-        whatsappUrl: businesses.whatsappUrl,
         status: businesses.status,
         ownerName: users.displayName,
         ownerEmail: users.email,
@@ -76,18 +75,29 @@ adminRouter.get('/moderation', async (_req, res) => {
       .where(eq(businesses.status, 'pending'))
       .orderBy(desc(businesses.createdAt));
     const pendingBusinesses = await Promise.all(
-      pendingBusinessRows.map(async (business) => ({
-        ...business,
-        locations: await db
-          .select({
-            name: businessLocations.name,
-            lat: businessLocations.lat,
-            lon: businessLocations.lon,
-            addressDir: businessLocations.addressDir,
-          })
-          .from(businessLocations)
-          .where(eq(businessLocations.businessId, business.id)),
-      }))
+      pendingBusinessRows.map(async (business) => {
+        const [locations, offers] = await Promise.all([
+          db
+            .select({
+              name: businessLocations.name,
+              lat: businessLocations.lat,
+              lon: businessLocations.lon,
+              addressDir: businessLocations.addressDir,
+            })
+            .from(businessLocations)
+            .where(eq(businessLocations.businessId, business.id)),
+          db
+            .select({
+              id: businessOffers.id,
+              name: businessOffers.name,
+              type: businessOffers.type,
+              tags: businessOffers.tags,
+            })
+            .from(businessOffers)
+            .where(eq(businessOffers.businessId, business.id)),
+        ]);
+        return { ...business, locations, offers };
+      })
     );
     const publicBusinesses = await db
       .select({
@@ -279,9 +289,7 @@ adminRouter.patch('/moderation/:entity/:id', async (req, res) => {
             category: validatedSnapshot.data.category,
             description: validatedSnapshot.data.description,
             websiteUrl: validatedSnapshot.data.websiteUrl,
-            catalogUrl: validatedSnapshot.data.catalogUrl,
             phone: validatedSnapshot.data.phone,
-            whatsappUrl: validatedSnapshot.data.whatsappUrl,
             moderatedByUserId: req.user!.id,
             moderationNote: parsed.data.moderationNote ?? null,
             updatedAt: new Date(),
@@ -300,6 +308,19 @@ adminRouter.patch('/moderation/:entity/:id', async (req, res) => {
             addressDir: location.addressDir,
           }))
         );
+        await tx
+          .delete(businessOffers)
+          .where(eq(businessOffers.businessId, revision.businessId));
+        if (validatedSnapshot.data.offers.length > 0) {
+          await tx.insert(businessOffers).values(
+            validatedSnapshot.data.offers.map((offer) => ({
+              businessId: revision.businessId,
+              name: offer.name,
+              type: offer.type,
+              tags: offer.tags,
+            }))
+          );
+        }
         await tx
           .update(businessRevisions)
           .set({

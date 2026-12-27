@@ -1,9 +1,10 @@
 import { Router } from 'express';
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, desc, eq, exists, ilike, or, sql } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import {
   businesses,
   businessLocations,
+  businessOffers,
   businessRevisions,
 } from '../db/schema.ts';
 import { createBusinessSchema } from '../db/validation.ts';
@@ -12,7 +13,6 @@ import {
   getBusinessSearchTerms,
   getBusinessSearchVariants,
   matchesBusinessSearch,
-  normalizeBusinessSearchText,
 } from '../utils/business-search.ts';
 
 export const businessesRouter = Router();
@@ -42,9 +42,28 @@ businessesRouter.get('/businesses/search', async (req, res) => {
             ilike(businesses.category, pattern),
             ilike(businesses.description, pattern),
           ];
-        })
+        }),
+        exists(
+          db
+            .select({ id: businessOffers.id })
+            .from(businessOffers)
+            .where(
+              and(
+                eq(businessOffers.businessId, businesses.id),
+                or(
+                  ...getBusinessSearchVariants(term).flatMap((variant) => {
+                    const pattern = `%${variant}%`;
+                    return [
+                      ilike(businessOffers.name, pattern),
+                      ilike(sql`array_to_string(${businessOffers.tags}, ' ')`, pattern),
+                    ];
+                  })
+                ),
+              ),
+            )
+        )
       )
-    );
+    )
     const candidates = await db
       .select()
       .from(businesses)
@@ -54,56 +73,63 @@ businessesRouter.get('/businesses/search', async (req, res) => {
       .orderBy(desc(businesses.updatedAt))
       .limit(100);
 
-    const ranked = candidates
-      .map((business) => {
+    const candidatesWithOffers = await Promise.all(
+      candidates.map(async (business) => {
+        const [locations, offers] = await Promise.all([
+          db
+            .select({
+              id: businessLocations.id,
+              name: businessLocations.name,
+              lat: businessLocations.lat,
+              lon: businessLocations.lon,
+              addressDir: businessLocations.addressDir,
+            })
+            .from(businessLocations)
+            .where(eq(businessLocations.businessId, business.id)),
+          db
+            .select({
+              id: businessOffers.id,
+              name: businessOffers.name,
+              type: businessOffers.type,
+              tags: businessOffers.tags,
+            })
+            .from(businessOffers)
+            .where(eq(businessOffers.businessId, business.id)),
+        ]);
         const searchableFields = [
           business.name,
           business.category,
           business.description,
+          ...offers.flatMap((offer) => [offer.name, ...offer.tags]),
         ];
-        const searchableText = normalizeBusinessSearchText(
-          searchableFields.filter(Boolean).join(' ')
-        );
-        const score = terms.filter((term) =>
-          getBusinessSearchVariants(term).some((variant) =>
-            searchableText.includes(normalizeBusinessSearchText(variant))
-          )
-        ).length;
         return {
           business,
-          score,
+          locations,
+          offers,
+          score: terms.filter((term) =>
+            matchesBusinessSearch(term, searchableFields)
+          ).length,
           matches: matchesBusinessSearch(query, searchableFields),
         };
       })
+    );
+
+    const results = candidatesWithOffers
       .filter(({ matches }) => matches)
       .sort((first, second) => second.score - first.score)
-      .slice(0, 30);
-
-    const results = await Promise.all(
-      ranked.map(async ({ business }) => {
-        const locations = await db
-          .select({
-            id: businessLocations.id,
-            name: businessLocations.name,
-            lat: businessLocations.lat,
-            lon: businessLocations.lon,
-            addressDir: businessLocations.addressDir,
-          })
-          .from(businessLocations)
-          .where(eq(businessLocations.businessId, business.id));
+      .map(({ business, locations, offers }) => {
         return {
           id: business.id,
           name: business.name,
           category: business.category,
           description: business.description,
           websiteUrl: business.websiteUrl,
-          catalogUrl: business.catalogUrl,
           phone: business.phone,
-          whatsappUrl: business.whatsappUrl,
           locations,
+          offers,
         };
       })
-    );
+      .slice(0, 30);
 
     res.json({ businesses: results });
   } catch (error: unknown) {
@@ -128,11 +154,15 @@ businessesRouter.get('/businesses/mine', requireAuth, async (req, res) => {
 
     const results = await Promise.all(
       ownerBusinesses.map(async (business) => {
-        const [locations, pendingRevision] = await Promise.all([
+        const [locations, offers, pendingRevision] = await Promise.all([
           db
             .select()
             .from(businessLocations)
             .where(eq(businessLocations.businessId, business.id)),
+          db
+            .select()
+            .from(businessOffers)
+            .where(eq(businessOffers.businessId, business.id)),
           db
             .select({
               id: businessRevisions.id,
@@ -149,7 +179,23 @@ businessesRouter.get('/businesses/mine', requireAuth, async (req, res) => {
             .orderBy(desc(businessRevisions.createdAt))
             .limit(1),
         ]);
-        return { ...business, locations, pendingRevision: pendingRevision[0] || null };
+        return {
+          id: business.id,
+          ownerUserId: business.ownerUserId,
+          name: business.name,
+          category: business.category,
+          description: business.description,
+          websiteUrl: business.websiteUrl,
+          phone: business.phone,
+          status: business.status,
+          moderatedByUserId: business.moderatedByUserId,
+          moderationNote: business.moderationNote,
+          createdAt: business.createdAt,
+          updatedAt: business.updatedAt,
+          locations,
+          offers,
+          pendingRevision: pendingRevision[0] || null,
+        };
       })
     );
 
@@ -183,9 +229,7 @@ businessesRouter.post('/businesses', requireAuth, async (req, res) => {
           category: parsed.data.category,
           description: parsed.data.description,
           websiteUrl: parsed.data.websiteUrl,
-          catalogUrl: parsed.data.catalogUrl,
           phone: parsed.data.phone,
-          whatsappUrl: parsed.data.whatsappUrl,
           status: 'pending',
         })
         .returning();
@@ -203,7 +247,21 @@ businessesRouter.post('/businesses', requireAuth, async (req, res) => {
         )
         .returning();
 
-      return { ...business, locations, pendingRevision: null };
+      const offers = parsed.data.offers.length
+        ? await tx
+            .insert(businessOffers)
+            .values(
+              parsed.data.offers.map((offer) => ({
+                businessId: business.id,
+                name: offer.name,
+                type: offer.type,
+                tags: offer.tags,
+              }))
+            )
+            .returning()
+        : [];
+
+      return { ...business, locations, offers, pendingRevision: null };
     });
 
     res.status(201).json({ business: created });
@@ -278,9 +336,7 @@ businessesRouter.patch('/businesses/:id', requireAuth, async (req, res) => {
           category: parsed.data.category,
           description: parsed.data.description,
           websiteUrl: parsed.data.websiteUrl,
-          catalogUrl: parsed.data.catalogUrl,
           phone: parsed.data.phone,
-          whatsappUrl: parsed.data.whatsappUrl,
           status: 'pending',
           moderationNote: null,
           updatedAt: new Date(),
@@ -303,7 +359,23 @@ businessesRouter.patch('/businesses/:id', requireAuth, async (req, res) => {
           }))
         )
         .returning();
-      return { ...result, locations, pendingRevision: null };
+      await tx
+        .delete(businessOffers)
+        .where(eq(businessOffers.businessId, business.id));
+      const offers = parsed.data.offers.length
+        ? await tx
+            .insert(businessOffers)
+            .values(
+              parsed.data.offers.map((offer) => ({
+                businessId: business.id,
+                name: offer.name,
+                type: offer.type,
+                tags: offer.tags,
+              }))
+            )
+            .returning()
+        : [];
+      return { ...result, locations, offers, pendingRevision: null };
     });
 
     res.json({ business: updated });

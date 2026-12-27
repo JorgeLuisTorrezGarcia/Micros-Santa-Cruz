@@ -91,9 +91,7 @@ export const businessSnapshotSchema = z
     category: z.enum(BUSINESS_CATEGORIES),
     description: z.string().trim().max(1000).optional().nullable(),
     websiteUrl: secureOptionalUrl,
-    catalogUrl: secureOptionalUrl,
     phone: z.string().trim().max(40).optional().nullable(),
-    whatsappUrl: secureOptionalUrl,
     locations: z
       .array(
         z.object({
@@ -105,20 +103,35 @@ export const businessSnapshotSchema = z
       )
       .min(1, 'Agrega al menos una ubicación.')
       .max(20, 'Un negocio puede registrar como máximo 20 ubicaciones.'),
+    offers: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1, 'El nombre de la oferta es obligatorio.').max(120),
+          type: z.enum(['product', 'service']),
+          tags: z
+            .array(z.string().trim().min(1).max(40))
+            .max(20, 'Cada oferta puede tener como máximo 20 etiquetas.'),
+        })
+      )
+      .max(100, 'Un negocio puede registrar como máximo 100 productos o servicios.')
+      .default([]),
   })
   .transform((value): BusinessSnapshot => ({
     name: value.name,
     category: value.category,
     description: value.description || null,
     websiteUrl: value.websiteUrl || null,
-    catalogUrl: value.catalogUrl || null,
     phone: value.phone || null,
-    whatsappUrl: value.whatsappUrl || null,
     locations: value.locations.map((location) => ({
       name: location.name || null,
       lat: location.lat,
       lon: location.lon,
       addressDir: location.addressDir || null,
+    })),
+    offers: value.offers.map((offer) => ({
+      name: offer.name,
+      type: offer.type,
+      tags: [...new Set(offer.tags.map((tag) => tag.trim()).filter(Boolean))],
     })),
   }));
 

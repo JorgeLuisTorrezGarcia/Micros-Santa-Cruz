@@ -8,9 +8,7 @@ const validBusiness = {
   category: 'Ropa y moda',
   description: 'Ropa y accesorios.',
   websiteUrl: 'https://example.com',
-  catalogUrl: null,
   phone: null,
-  whatsappUrl: null,
   locations: [
     {
       name: 'Sucursal Centro',
@@ -18,6 +16,10 @@ const validBusiness = {
       lon: -63.1821,
       addressDir: 'Centro de Santa Cruz',
     },
+  ],
+  offers: [
+    { name: 'Camisa formal', type: 'product', tags: ['hombre', 'ropa', 'elegante'] },
+    { name: 'Corte de cabello', type: 'service', tags: ['barbería', 'hombre'] },
   ],
 };
 
@@ -28,6 +30,7 @@ test('business profile accepts approved categories and HTTPS links', () => {
   if (parsed.success) {
     assert.equal(parsed.data.locations.length, 1);
     assert.equal(parsed.data.websiteUrl, 'https://example.com');
+    assert.equal(parsed.data.offers.length, 2);
   }
 });
 
@@ -57,6 +60,34 @@ test('business profile requires at least one location and a controlled category'
 
   assert.equal(missingLocation.success, false);
   assert.equal(invalidCategory.success, false);
+});
+
+test('business offers allow only products or services with bounded labels and tags', () => {
+  const invalidType = createBusinessSchema.safeParse({
+    ...validBusiness,
+    offers: [{ name: 'Camisa', type: 'stock', tags: ['ropa'] }],
+  });
+  const tooManyTags = createBusinessSchema.safeParse({
+    ...validBusiness,
+    offers: [
+      {
+        name: 'Camisa',
+        type: 'product',
+        tags: Array.from({ length: 21 }, (_, index) => `tag${index}`),
+      },
+    ],
+  });
+
+  assert.equal(invalidType.success, false);
+  assert.equal(tooManyTags.success, false);
+});
+
+test('business profile defaults missing offers to an empty list for existing revisions', () => {
+  const { offers: _offers, ...legacyBusiness } = validBusiness;
+  const parsed = createBusinessSchema.safeParse(legacyBusiness);
+
+  assert.equal(parsed.success, true);
+  if (parsed.success) assert.deepEqual(parsed.data.offers, []);
 });
 
 test('business search matches category synonyms and ignores accents', () => {

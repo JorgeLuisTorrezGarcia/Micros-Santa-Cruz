@@ -39,6 +39,11 @@ export const businessRevisionStatusEnum = pgEnum('business_revision_status', [
   'rejected',
 ]);
 
+export const businessOfferTypeEnum = pgEnum('business_offer_type', [
+  'product',
+  'service',
+]);
+
 export const favoriteKindEnum = pgEnum('favorite_kind', ['line', 'trip_ab']);
 
 export const feedbackTargetTypeEnum = pgEnum('feedback_target_type', [
@@ -135,14 +140,17 @@ export interface BusinessSnapshot {
   category: string;
   description: string | null;
   websiteUrl: string | null;
-  catalogUrl: string | null;
   phone: string | null;
-  whatsappUrl: string | null;
   locations: Array<{
     name: string | null;
     lat: number;
     lon: number;
     addressDir: string | null;
+  }>;
+  offers: Array<{
+    name: string;
+    type: 'product' | 'service';
+    tags: string[];
   }>;
 }
 
@@ -189,6 +197,25 @@ export const businessLocations = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index('business_locations_business_idx').on(table.businessId)]
+);
+
+export const businessOffers = pgTable(
+  'business_offers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    businessId: uuid('business_id')
+      .references(() => businesses.id, { onDelete: 'cascade' })
+      .notNull(),
+    name: text('name').notNull(),
+    type: businessOfferTypeEnum('type').notNull(),
+    tags: text('tags').array().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('business_offers_business_idx').on(table.businessId),
+    index('business_offers_type_idx').on(table.type),
+  ]
 );
 
 export const businessRevisions = pgTable(

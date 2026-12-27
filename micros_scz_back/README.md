@@ -121,6 +121,26 @@ transacción y `IF NOT EXISTS` para sus objetos, revisa el resultado y registra
 su aplicación en el procedimiento de despliegue: el archivo no se incorpora
 automáticamente al historial de Drizzle.
 
+La migración `server/db/migrations/business-offers.sql` agrega la tabla de
+productos y servicios ofrecidos por los negocios. Aplícala después de
+`business-directory.sql` (o después de confirmar que `public.businesses` ya
+existe) y antes de desplegar código que use las ofertas:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/db/migrations/business-offers.sql
+```
+
+En PowerShell:
+
+```powershell
+psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f server/db/migrations/business-offers.sql
+```
+
+La migración es aditiva: crea el tipo y la tabla si aún no existen, sin borrar
+información de negocios. Registra su aplicación en el procedimiento de
+despliegue, ya que este SQL manual no se añade automáticamente al historial de
+Drizzle.
+
 ### Cambios posteriores del esquema
 
 #### Desarrollo local
