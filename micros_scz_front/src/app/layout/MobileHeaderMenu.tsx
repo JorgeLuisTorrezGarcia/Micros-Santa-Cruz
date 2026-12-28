@@ -2,6 +2,7 @@ import { LegalLinks } from '../../shared/ui/LegalLinks.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   Store,
+  Bus,
   ChevronRight,
   User,
   ShieldCheck,
@@ -138,6 +139,11 @@ export function MobileHeaderMenu() {
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-500" />
               </button>
             ))}
+            <a href="/lineas/" className="flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-800 focus-visible:outline-emerald-400">
+              <Bus aria-hidden="true" className="size-6 text-emerald-400" />
+              <span className="flex-1">Guía de líneas de micros</span>
+              <ChevronRight aria-hidden="true" className="size-4 text-slate-500" />
+            </a>
             <LegalLinks />
           </div>
         </div>

@@ -3,8 +3,9 @@ import type { CustomDatasetConfig, DatasetStats, RouteGeoJson, RouteSummary } fr
 import { useLatestRequest } from '../../shared/hooks/useLatestRequest.ts';
 import type { ShowToast } from '../../shared/hooks/useToast.ts';
 import { routeWorkerService } from '../../workers/worker-client.ts';
+import { linkedRoutes } from '../../domain/routing/line-link.ts';
 
-export function useRouteNetwork(showToast: ShowToast) {
+export function useRouteNetwork(showToast: ShowToast, setActiveTab: (tab: 'lines') => void) {
   // Routes & Data state
   const [routes, setRoutes] = useState<RouteSummary[]>([]);
   const [geoJsonData, setGeoJsonData] = useState<RouteGeoJson | null>(null);
@@ -48,10 +49,16 @@ export function useRouteNetwork(showToast: ShowToast) {
       setGeoJsonData(res.geoJson);
       setStats(res.stats);
 
-      // Make all base routes visible initially
-      const ids = new Set(res.routes.map((r) => r.id));
-      setVisibleRouteIds(ids);
+      const line = linkedRoutes(res.routes, window.location.hash);
+      if (line.length) {
+        setVisibleRouteIds(new Set(line.map(route => route.id)));
+        setHighlightedRouteId((line.find(route => route.direction === 1) ?? line[0]).id);
+        setActiveTab('lines');
+        showToast(`${line[0].label} en el mapa`);
+        return;
+      }
 
+      setVisibleRouteIds(new Set(res.routes.map(route => route.id)));
       showToast(`¡${res.routes.length} rutas cargadas en ${res.stats.loadTimeMs} ms!`);
     } catch (err: unknown) {
       if (signal.aborted) return;
@@ -60,7 +67,7 @@ export function useRouteNetwork(showToast: ShowToast) {
     } finally {
       if (!signal.aborted) setLoadingRoutes(false);
     }
-  }, [showToast, startDataset]);
+  }, [showToast, startDataset, setActiveTab]);
 
   // Load Santa Cruz Streets dataset for enriched A->B step-by-step guidance
   useEffect(() => {

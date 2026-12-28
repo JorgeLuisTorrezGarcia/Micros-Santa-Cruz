@@ -28,24 +28,21 @@ export function AppHeader() {
           >
             <SimuNavidenoIcon className="w-6 h-6" />
           </div>
-          <span className="flex min-w-0 items-center gap-2 pr-2 md:hidden">
-            <span aria-hidden="true" className="font-bold tracking-tight text-white">SIMU</span>
-            <span className="truncate text-xs font-medium text-slate-300">Santa Cruz</span>
-          </span>
-          <div className="hidden min-w-0 md:block">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate font-bold text-xs sm:text-base text-white tracking-tight">
-                SIMU
+              <h1 className="font-bold tracking-tight text-white">
+                SIMU<span className="sr-only"> · Mapa de micros de Santa Cruz de la Sierra</span>
               </h1>
-              <span className="hidden sm:inline-flex text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+              <span className="truncate text-xs font-medium text-slate-300 md:hidden">Santa Cruz</span>
+              <span className="hidden md:inline-flex text-[10px] px-1.5 py-0.5 rounded font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 SCZ 🇧🇴
               </span>
             </div>
-            <p className="text-[10px] text-slate-400 hidden sm:block">
+            <a href="/lineas/" className="hidden text-[10px] text-emerald-300 underline-offset-2 hover:underline md:block">
               {stats
-                ? `${stats.routeCount} rutas listas para consultar`
-                : 'Cargando rutas...'}
-            </p>
+                ? `Guía de líneas · ${stats.routeCount} recorridos`
+                : 'Guía de líneas'}
+            </a>
           </div>
         </div>
 

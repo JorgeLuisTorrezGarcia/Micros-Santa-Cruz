@@ -14,7 +14,7 @@ import { createCopilotActions } from './copilotActions.ts';
 export function useAppController() {
   const { showToast, toastMessage } = useToast();
   const ui = useNavigation();
-  const network = useRouteNetwork(showToast);
+  const network = useRouteNetwork(showToast, ui.setActiveTab);
   const planner = useTripPlanner({
     activeTab: ui.activeTab,
     setActiveTab: ui.setActiveTab,

@@ -1,15 +1,43 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-BO">
+
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>SIMU – Micros y Rutas de Santa Cruz de la Sierra</title>
-    <meta name="google-site-verification" content="_YkySpWEaoeL6ZX_QilTad4ew9DyqCer7hOpB2tzc94" />
-    <meta name="description" content="Mapa interactivo de líneas de micros en Santa Cruz de la Sierra, Bolivia. Consulta rutas cercanas, calcula recorridos de A a B con transbordos y explora datos GeoJSON con alto rendimiento." />
-    <meta property="og:title" content="SIMU – Rutas y Tránsito" />
-    <meta property="og:description" content="Mapa interactivo de líneas de micros en Santa Cruz de la Sierra, Bolivia. Consulta rutas cercanas, calcula recorridos de A a B con transbordos y explora datos GeoJSON con alto rendimiento." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Mapa de micros en Santa Cruz: rutas y cómo llegar | SIMU</title>
+
+    <meta name="description" content="Encuentra qué micro tomar en Santa Cruz de la Sierra. Consulta líneas y recorridos, calcula viajes entre dos puntos y pregunta al copiloto de IA de SIMU cómo llegar." />
+
+    <link rel="canonical" href="https://simu.jorgetorrez.me/" />
+    
+    <!-- Open Graph: compartir en redes sociales -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_BO" />
+    <meta property="og:site_name" content="SIMU" />
+    <meta property="og:url" content="https://simu.jorgetorrez.me/" />
+    <meta property="og:title" content="SIMU | Mapa de micros y asistente de transporte en Santa Cruz" />
+    <meta property="og:description"
+      content="Explora rutas de micros, descubre cómo llegar a tu destino y consulta al copiloto de IA de SIMU." />
+    <meta property="og:image" content="/assets/simu-scz-tu-copiloto-urbano-og.webp" />
+    <meta property="og:image:alt" content="SIMU, rutas de micros y asistente de transporte de Santa Cruz" />
+
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SIMU | Micros y rutas de Santa Cruz" />
+    <meta name="twitter:description"
+      content="Consulta rutas de micros y descubre cómo llegar con el copiloto de IA de SIMU." />
+    <meta name="twitter:image" content="/assets/simu-scz-tu-copiloto-urbano-og.webp" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "SIMU",
+        "alternateName": "Sistema Interactivo de Microbuses Urbanos",
+        "url": "https://simu.jorgetorrez.me/",
+        "inLanguage": "es-BO"
+      }
+    </script>
     <link rel="icon" type="image/x-icon" sizes="any" href="%BASE_URL%favicon.ico?v=2" />
     <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,7 +45,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   </head>
   <body class="bg-slate-900 text-slate-100 antialiased overflow-hidden select-none">
-    <div id="root"></div>
+    <div id="root">
+      <main class="mx-auto max-w-xl space-y-4 px-6 py-12">
+        <h1 class="text-2xl font-bold">SIMU · Mapa de micros de Santa Cruz de la Sierra</h1>
+        <p>Encuentra qué líneas de micro pasan cerca de ti y cómo llegar a tu destino con o sin transbordos.</p>
+        <a class="inline-block text-emerald-300 underline" href="/lineas/">Guía de líneas y recorridos de ida y vuelta</a>
+        <noscript><p>Para usar el mapa interactivo, activa JavaScript. La guía también funciona sin él.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

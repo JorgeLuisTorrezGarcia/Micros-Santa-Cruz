@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { formatDistance } from '../../domain/geo.ts';
 import { sortRoutesByLineNumber } from '../../domain/routing/route-order.ts';
+import { lineFragment } from '../../domain/routing/line-link.ts';
 
 interface LinesTabProps {
   routes: RouteSummary[];
@@ -40,7 +41,13 @@ export const LinesTab: React.FC<LinesTabProps> = ({
   onToggleFavoriteLine,
   onOpenFeedbackForLine,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState(() => {
+    const route = routes.find(r => r.id === highlightedRouteId);
+    const exact = !!route && lineFragment(route.label) === window.location.hash;
+    return { query: exact ? route.label : '', exact };
+  });
+  const searchQuery = search.query;
+  const setSearchQuery = (query: string) => setSearch({ query, exact: false });
 
   const favoriteRouteIds = useMemo(() => {
     const set = new Set<string>();
@@ -51,6 +58,7 @@ export const LinesTab: React.FC<LinesTabProps> = ({
   }, [favoriteLines]);
 
   const filteredRoutes = useMemo(() => {
+    if (search.exact) return routes.filter(route => route.label === searchQuery);
     const q = searchQuery.toLowerCase().trim();
     const filtered = q
       ? routes.filter(
@@ -61,7 +69,7 @@ export const LinesTab: React.FC<LinesTabProps> = ({
         )
       : routes;
     return sortRoutesByLineNumber(filtered);
-  }, [routes, searchQuery]);
+  }, [routes, searchQuery, search.exact]);
 
   return (
     <div className="flex flex-col h-full space-y-2.5">
@@ -118,7 +126,10 @@ export const LinesTab: React.FC<LinesTabProps> = ({
         </span>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={onShowAllRoutes}
+            onClick={() => {
+              if (search.exact) setSearchQuery('');
+              onShowAllRoutes();
+            }}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
             title="Activar todas las rutas en el mapa"
           >
