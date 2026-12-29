@@ -59,7 +59,7 @@ export function AppOverlays({
             <header className="flex flex-none items-center justify-between border-b border-white/10 bg-white/[0.04] px-4 py-3">
               <div className="flex items-center gap-3">
                 <img
-                  src="/assets/simu_navideño.svg"
+                  src="/assets/simu.webp"
                   alt=""
                   className="h-10 w-10 rounded-xl border border-white/15 bg-white/10 p-1"
                 />

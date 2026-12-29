@@ -1,7 +1,7 @@
 import { Bus, MapPin, Route as RouteIcon, Radar, Store } from 'lucide-react';
 
 export const SimuNavidenoIcon = ({ className }: { className?: string }) => (
-  <img src="/assets/simu_navideño.svg" alt="" className={className} />
+  <img src="/assets/simu.webp" alt="" className={className} />
 );
 
 export const tabsConfig = [

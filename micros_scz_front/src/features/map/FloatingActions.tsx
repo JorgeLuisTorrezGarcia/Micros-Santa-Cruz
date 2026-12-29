@@ -153,7 +153,7 @@ export const FloatingActions: React.FC<FloatingActionsProps> = ({
         >
           <span className="absolute inset-0 rounded-full bg-gradient-to-br from-emerald-300/30 via-transparent to-sky-300/20" />
           <img
-            src="/assets/simu_navideño.svg"
+            src="/assets/simu.webp"
             alt=""
             className="relative h-8 w-8 object-contain drop-shadow-[0_2px_8px_rgba(16,185,129,0.65)]"
           />
