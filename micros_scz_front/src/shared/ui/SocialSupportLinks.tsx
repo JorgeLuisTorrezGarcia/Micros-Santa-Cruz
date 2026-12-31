@@ -2,9 +2,9 @@ import React from 'react';
 import { Github, Music2, Share2 } from 'lucide-react';
 
 export const SOCIAL_LINKS = {
-  tiktok: '',
+  tiktok: 'https://www.tiktok.com/@jorgetorrez.me',
   facebook: '',
-  github: 'https://github.com/JorgeLuisTorrezGarcia/Micros-Santa-Cruz',
+  github: 'https://github.com/JorgeLuisTorrezGarcia',
 } as const;
 
 interface SocialSupportLinksProps {
