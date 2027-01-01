@@ -116,14 +116,14 @@ const tools: { functionDeclarations: FunctionDeclaration[] }[] = [
       {
         name: 'searchBusinesses',
         description:
-          'Busca negocios aprobados en Santa Cruz por nombre, categoría o descripción registrada. No infieras productos específicos, inventario ni horarios que no aparecen en la ficha.',
+          'Busca negocios aprobados en Santa Cruz por nombre, categoría, descripción registrada, nombre de producto o servicio y etiquetas registradas. No infieras disponibilidad, inventario, precios, horarios ni datos que no aparezcan en la ficha.',
         parameters: {
           type: Type.OBJECT,
           properties: {
             query: {
               type: Type.STRING,
               description:
-                'Consulta o categoría expresada por el usuario para buscar en los datos generales publicados de los negocios.',
+                'Consulta del usuario para buscar coincidencias en los datos publicados: nombre, categoría, descripción, productos, servicios o etiquetas.',
             },
           },
           required: ['query'],

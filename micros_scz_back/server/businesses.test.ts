@@ -101,6 +101,41 @@ test('business search matches category synonyms and ignores accents', () => {
   );
 });
 
+test('business search matches offer names and product tags', () => {
+  assert.equal(
+    matchesBusinessSearch('camisa hombre elegante', ['Camisa formal', 'hombre', 'ropa', 'elegante']),
+    true
+  );
+  assert.equal(
+    matchesBusinessSearch('zapatos deportivos', ['Zapatos deportivos', 'calzado', 'zapatillas', 'deporte']),
+    true
+  );
+});
+
+test('business search handles colloquial desires and common misspellings', () => {
+  assert.equal(
+    matchesBusinessSearch(
+      'Tengo antojo de crema con fresas',
+      ['Frutillas con crema', 'postre', 'dulce']
+    ),
+    true
+  );
+  assert.equal(
+    matchesBusinessSearch(
+      'nesecito una camiza formal para hombre',
+      ['Camisa formal', 'hombre', 'ropa', 'elegante']
+    ),
+    true
+  );
+  assert.equal(
+    matchesBusinessSearch(
+      'donde hay zapatyas deportivas',
+      ['Zapatos deportivos', 'calzado', 'zapatillas', 'deporte']
+    ),
+    true
+  );
+});
+
 test('business search requires all useful terms and does not infer missing products', () => {
   assert.equal(
     matchesBusinessSearch('crema con fresas', ['Crema artesanal']),

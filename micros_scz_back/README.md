@@ -312,6 +312,83 @@ un SQL manual y no crea esa línea base.
   `searchNearbyMicros`, `highlightLine`, `setGeofenceAlarm`, `searchBusinesses`
   y `explorePlaces`.
 
+### Cómo busca el backend los negocios solicitados por el asistente
+
+La búsqueda de negocios puede iniciarse de dos maneras:
+
+- Gemini reconoce la intención y pide a `searchBusinesses` que consulte el texto
+  escrito por el usuario.
+- El frontend usa su intérprete local y ejecuta la misma consulta cuando
+  Gemini no está disponible o el usuario no habilitó el envío en línea.
+
+Ambas rutas llegan al mismo servicio. El servicio recibe únicamente el texto
+de búsqueda y responde con resultados aprobados.
+
+Solo se incluyen negocios cuyo estado sea público aprobado. No se muestran
+negocios pendientes, rechazados o archivados. La búsqueda no consulta stock,
+horarios, precios ni si un local está abierto. Puede mostrar únicamente los
+datos que el dueño registró y el administrador aprobó.
+
+Para encontrar coincidencias, el servicio usa:
+
+- nombre del negocio;
+- categoría;
+- descripción;
+- nombre de cada producto o servicio;
+- etiquetas registradas para esos productos o servicios.
+
+La ubicación se devuelve para colocar el negocio en el mapa y explicar cómo
+llegar. No se usa para decidir si una palabra coincide con el negocio.
+La ubicación, el teléfono y el sitio web no producen una coincidencia por sí
+mismos.
+
+Antes de buscar, el texto se convierte a letras minúsculas sin acentos ni
+signos innecesarios. Palabras como “quiero”, “busca”, “donde”, “negocios”,
+“para”, “una” y “tienen” se consideran palabras de conversación y se dejan
+fuera del contenido buscado.
+
+Después se aplican reglas simples de lenguaje:
+
+- acepta formas relacionadas, como zapato, zapatos, calzado y zapatillas;
+- reconoce variaciones como ropa, vestimenta y moda;
+- acepta plural y singular sin depender de una coincidencia literal;
+- corrige diferencias pequeñas de escritura, por ejemplo “camiza” respecto de
+  “camisa” o “nesecito” respecto de “necesito”;
+- identifica expresiones de deseo como “tengo antojo de”, “quisiera” o
+  “me gustaría”.
+
+La coincidencia no es solo exacta. El buscador calcula cuánto respaldo existe
+entre las palabras útiles y los datos registrados. Una consulta corta puede
+aceptar una coincidencia fuerte. Una consulta con varias palabras útiles exige
+que varias coincidan. Si faltan datos importantes, no devuelve el negocio por
+esa parte.
+
+Por ejemplo:
+
+- “¿Dónde venden zapatos?” reconoce el pedido de calzado y puede buscar una
+  categoría como Calzados o una oferta registrada como Zapatos deportivos.
+- “Tengo antojo de crema con fresas” busca dos contenidos: crema y fresas.
+  El dato registrado debe contener ambos conceptos en nombre, descripción o
+  etiquetas.
+- “Necesito una camiza formal para hombre” reconoce el posible error de
+  escritura y puede encontrar “Camisa formal” con etiquetas de hombre y ropa.
+
+Si una consulta tiene un error, el sistema primero busca coincidencias normales.
+Si no encuentra candidatos con esas coincidencias, vuelve a revisar las fichas
+aprobadas con tolerancia a diferencias pequeñas de escritura.
+
+Las respuestas llegan en dos pasos:
+
+1. Se toman como máximo 500 fichas aprobadas candidatas y se calcula su
+   coincidencia con el texto.
+2. Se conserva solo lo que supera las reglas de coincidencia y se devuelven
+   como máximo 30 resultados.
+
+Este buscador es deliberadamente conservador. Puede reconocer lenguaje común,
+sinónimos y errores frecuentes, pero no afirma que exista stock, disponibilidad
+ni otro dato que no esté registrado. Cuando no tiene suficiente respaldo,
+no devuelve esa información como si fuera verdadera.
+
 ## Rutas HTTP
 
 Todas las rutas usan el prefijo `/api`.

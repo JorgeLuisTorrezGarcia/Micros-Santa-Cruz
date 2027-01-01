@@ -16,6 +16,7 @@ import {
   getBusinessSearchTerms,
   getBusinessSearchVariants,
   matchesBusinessSearch,
+  scoreBusinessSearch,
 } from '../utils/business-search.ts';
 
 export const businessesRouter = Router();
@@ -68,14 +69,22 @@ businessesRouter.get('/businesses/search', async (req, res) => {
         )
       )
     )
-    const candidates = await db
+    let candidates = await db
       .select()
       .from(businesses)
       .where(
-        and(eq(businesses.status, 'public_approved'), ...conditions)
+        and(eq(businesses.status, 'public_approved'), or(...conditions))
       )
       .orderBy(desc(businesses.updatedAt))
-      .limit(100);
+      .limit(500);
+    if (candidates.length === 0) {
+      candidates = await db
+        .select()
+        .from(businesses)
+        .where(eq(businesses.status, 'public_approved'))
+        .orderBy(desc(businesses.updatedAt))
+        .limit(500);
+    }
 
     const details = await withBusinessDetails(db, candidates);
     const candidatesWithOffers = details.map(({ locations, offers, ...business }) => {
@@ -89,9 +98,7 @@ businessesRouter.get('/businesses/search', async (req, res) => {
         business,
         locations,
         offers,
-        score: terms.filter((term) =>
-          matchesBusinessSearch(term, searchableFields)
-        ).length,
+        score: scoreBusinessSearch(query, searchableFields),
         matches: matchesBusinessSearch(query, searchableFields),
       };
     });
