@@ -33,6 +33,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   onMapStyleChange,
   customDataset,
   businessResults = [],
+  onBusinessDirections,
   onRegisterCaptureMap,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -194,6 +195,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
 
   useMapTracking({
     mapRef, mapLoaded, liveLocation, isLiveLocationActive, businessResults,
+    onBusinessDirections,
     businessMarkersRef, markerUserLocationRef,
   });
 

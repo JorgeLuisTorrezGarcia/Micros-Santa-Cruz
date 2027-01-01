@@ -207,7 +207,7 @@ export function parseAgentMessageLocally(
   }
 
   const businessSearchIntent =
-    /\b(negocio|negocios|tienda|tiendas|comprar|compra|busco|buscar|vende|venden|ropa|zapato|zapatos|calzado|calzados|restaurante|restaurantes|cafeteria|comer|catalogo)\b/.test(
+    /\b(negocio|negocios|tienda|tiendas|comprar|compra|busco|buscar|buscame|nesecito|necesito|quisiera|quiero|deseo|antojo|donde|vende|venden|ropa|vestir|camisa|camisas|zapato|zapatos|zapatilla|zapatillas|calzado|calzados|restaurante|restaurantes|cafeteria|cafeterias|comer|crema|fresa|frutillas|celular|cabello|peluqueria|barberia|servicio|catalogo)\b/.test(
       normalizedMessage
     );
   if (businessSearchIntent) {

@@ -12,6 +12,7 @@ export function AppMap({
     tracking: { liveLocation, isLiveLocationActive },
     community: { selectedPOI },
     businesses: { businessSearchResults },
+    copilot: { handleNavigateToBusiness },
     handleMapClickPoint,
   } = useController();
 
@@ -36,6 +37,7 @@ export function AppMap({
       onMapStyleChange={onMapStyleChange}
       customDataset={customDataset}
       businessResults={businessSearchResults || []}
+      onBusinessDirections={handleNavigateToBusiness}
     />
   );
 }

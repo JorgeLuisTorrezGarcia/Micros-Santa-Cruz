@@ -52,7 +52,10 @@ export function useAppController() {
   });
   const copilot = createCopilotActions({
     network, planner, handleActivateGeofence: alarm.handleActivateGeofence,
-    pois: community.pois, setActiveTab: ui.setActiveTab, showToast,
+    pois: community.pois, setActiveTab: ui.setActiveTab,
+    setMobileDrawerHeight: ui.setMobileDrawerHeight,
+    liveLocation: tracking.liveLocation,
+    showToast,
   });
 
   const handleMapClickPoint = (coords: Coordinates) => {

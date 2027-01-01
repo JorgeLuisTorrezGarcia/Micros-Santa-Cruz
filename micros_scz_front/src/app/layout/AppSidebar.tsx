@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useController } from '../ControllerContext.ts';
 import type { AppController } from '../useAppController.ts';
 import { tabsConfig } from '../tabs.tsx';
 import { ActiveTabContent } from './ActiveTabContent.tsx';
+import { BusinessSearchResults } from '../../features/businesses/BusinessSearchResults.tsx';
 
 function getSidebarStatusLabel(controller: AppController) {
   const {
@@ -52,14 +53,44 @@ export function AppSidebar() {
       activeTab, setActiveTab, mobileDrawerHeight, setMobileDrawerHeight, isSidebarCollapsed,
       setIsSidebarCollapsed,
     },
+    businesses: {
+      businessSearchQuery, businessSearchResults, clearBusinessSearch,
+    },
+    copilot: { handleNavigateToBusiness },
   } = controller;
 
   const mobileTabContainerRef = useRef<HTMLDivElement>(null);
   const mobileTabItemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const sheetDragStartY = useRef<number | null>(null);
+  const showBusinessResults =
+    activeTab === 'copilot' && businessSearchResults !== null;
+  const handleClearBusinessResults = () => {
+    clearBusinessSearch();
+    setMobileDrawerHeight('collapsed');
+  };
   useEffect(() => {
     const el = mobileTabItemRefs.current[activeTab];
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [activeTab]);
+
+  const handleSheetPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    sheetDragStartY.current = event.clientY;
+  };
+
+  const handleSheetPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (sheetDragStartY.current === null) return;
+    const distance = sheetDragStartY.current - event.clientY;
+    sheetDragStartY.current = null;
+    if (distance > 36) {
+      setMobileDrawerHeight((current) =>
+        current === 'collapsed' ? 'half' : current === 'half' ? 'full' : 'full'
+      );
+    } else if (distance < -36) {
+      setMobileDrawerHeight((current) =>
+        current === 'full' ? 'half' : current === 'half' ? 'collapsed' : 'collapsed'
+      );
+    }
+  };
   return (
     <>
       <div
@@ -77,10 +108,12 @@ export function AppSidebar() {
         <div className="hidden p-3 border-b border-slate-800 md:flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm text-slate-100">
-              {tabsConfig.find((t) => t.id === activeTab)?.label}
+              {showBusinessResults ? 'Negocios encontrados' : tabsConfig.find((t) => t.id === activeTab)?.label}
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              {getSidebarStatusLabel(controller)}
+              {showBusinessResults
+                ? `${businessSearchResults?.length ?? 0} encontrados`
+                : getSidebarStatusLabel(controller)}
             </span>
           </div>
 
@@ -95,88 +128,122 @@ export function AppSidebar() {
           </div>
         </div>
 
-        {/* Drawer Handle & Tabs */}
-        <div className="md:hidden flex-none p-2 border-b border-slate-800 flex items-center justify-between gap-1">
-          <div className="flex items-center min-w-0 flex-1 relative">
-            <button
-              type="button"
-              onClick={() => {
-                mobileTabContainerRef.current?.scrollBy({ left: -110, behavior: 'smooth' });
-              }}
-              className="p-1 -ml-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg shrink-0 transition"
-              aria-label="Desplazar pestañas a la izquierda"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div
-              ref={mobileTabContainerRef}
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x scroll-smooth flex-1 min-w-0 px-1 py-0.5"
-            >
-              {tabsConfig.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      mobileTabItemRefs.current[tab.id] = el;
-                    }}
-                    data-testid={`mobile-tab-${tab.id}`}
-                    aria-label={`Pestaña ${tab.label}`}
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      if (mobileDrawerHeight === 'collapsed') {
-                        setMobileDrawerHeight('half');
-                      }
-                    }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 select-none whitespace-nowrap transition active:scale-95 ${
-                      isActive
-                        ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60 font-bold'
-                        : 'text-slate-300 bg-slate-800/80 hover:bg-slate-800 hover:text-white border border-slate-700/60'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
+        {showBusinessResults ? (
+          <div
+            className="relative flex h-14 flex-none touch-none items-center justify-between border-b border-slate-800 px-3 md:hidden"
+            onPointerDown={handleSheetPointerDown}
+            onPointerUp={handleSheetPointerUp}
+            onPointerCancel={() => { sheetDragStartY.current = null; }}
+          >
+            <span className="pointer-events-none absolute left-1/2 top-1.5 h-1 w-12 -translate-x-1/2 rounded-full bg-slate-500" />
+            <div className="min-w-0 pt-2">
+              <h2 className="truncate text-xs font-bold text-slate-100">Negocios encontrados</h2>
+              <p className="text-[10px] text-slate-400">
+                {businessSearchResults?.length ?? 0} resultado(s)
+              </p>
             </div>
-
             <button
               type="button"
-              onClick={() => {
-                mobileTabContainerRef.current?.scrollBy({ left: 110, behavior: 'smooth' });
-              }}
-              className="p-1 -mr-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg shrink-0 transition"
-              aria-label="Desplazar pestañas a la derecha"
+              onClick={handleClearBusinessResults}
+              className="mt-1 rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300"
+              aria-label="Cerrar resultados de negocios"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronDown className="h-4 w-4" />
             </button>
           </div>
-
-          <button
-            onClick={() => {
-              setMobileDrawerHeight((prev) =>
-                prev === 'collapsed' ? 'half' : prev === 'half' ? 'full' : 'collapsed'
-              );
-            }}
-            className="p-1.5 rounded-xl bg-slate-800/90 text-slate-300 hover:text-white flex-none border border-slate-700/60 ml-1 transition hover:bg-slate-700"
-            title="Expandir o colapsar menú"
-            aria-label="Expandir o colapsar panel móvil"
-          >
-            {mobileDrawerHeight === 'collapsed' ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
-        </div>
+        ) : (
+          <div className="md:hidden flex-none p-2 border-b border-slate-800 flex items-center justify-between gap-1">
+            <div className="flex items-center min-w-0 flex-1 relative">
+              <button
+                type="button"
+                onClick={() => mobileTabContainerRef.current?.scrollBy({ left: -110, behavior: 'smooth' })}
+                className="p-1 -ml-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg shrink-0 transition"
+                aria-label="Desplazar pestañas a la izquierda"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <div
+                ref={mobileTabContainerRef}
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x scroll-smooth flex-1 min-w-0 px-1 py-0.5"
+              >
+                {tabsConfig.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(el) => { mobileTabItemRefs.current[tab.id] = el; }}
+                      data-testid={`mobile-tab-${tab.id}`}
+                      aria-label={`Pestaña ${tab.label}`}
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        if (mobileDrawerHeight === 'collapsed') setMobileDrawerHeight('half');
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 select-none whitespace-nowrap transition active:scale-95 ${
+                        isActive
+                          ? 'bg-emerald-600 text-white shadow-md shadow-emerald-950/60 font-bold'
+                          : 'text-slate-300 bg-slate-800/80 hover:bg-slate-800 hover:text-white border border-slate-700/60'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => mobileTabContainerRef.current?.scrollBy({ left: 110, behavior: 'smooth' })}
+                className="p-1 -mr-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg shrink-0 transition"
+                aria-label="Desplazar pestañas a la derecha"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <button
+              onClick={() => {
+                setMobileDrawerHeight((prev) =>
+                  prev === 'collapsed' ? 'half' : prev === 'half' ? 'full' : 'collapsed'
+                );
+              }}
+              className="p-1.5 rounded-xl bg-slate-800/90 text-slate-300 hover:text-white flex-none border border-slate-700/60 ml-1 transition hover:bg-slate-700"
+              title="Expandir o colapsar menú"
+              aria-label="Expandir o colapsar panel móvil"
+            >
+              {mobileDrawerHeight === 'collapsed'
+                ? <ChevronUp className="w-4 h-4" />
+                : <ChevronDown className="w-4 h-4" />}
+            </button>
+          </div>
+        )}
 
         <div className={`min-h-0 flex-1 p-3 overflow-y-auto md:block md:overflow-hidden ${
           mobileDrawerHeight === 'collapsed' ? 'hidden' : ''
         }`}>
-          <ActiveTabContent />
+          {showBusinessResults ? (
+            <>
+              <div className="h-full md:hidden">
+                <BusinessSearchResults
+                  results={businessSearchResults ?? []}
+                  query={businessSearchQuery}
+                  variant="mobile"
+                  onClear={handleClearBusinessResults}
+                  onDirections={handleNavigateToBusiness}
+                />
+              </div>
+              <div className="hidden h-full md:block">
+                <BusinessSearchResults
+                  results={businessSearchResults ?? []}
+                  query={businessSearchQuery}
+                  variant="desktop"
+                  onClear={handleClearBusinessResults}
+                  onDirections={handleNavigateToBusiness}
+                />
+              </div>
+            </>
+          ) : (
+            <ActiveTabContent />
+          )}
         </div>
       </div>
     </>

@@ -1,6 +1,8 @@
 import type { POIItem } from '../domain/places.ts';
+import type { Coordinates } from '../domain/geo.ts';
+import type { BusinessLocationItem, BusinessSearchResult } from '../domain/businesses.ts';
 import type { ShowToast } from '../shared/hooks/useToast.ts';
-import type { AppTab } from '../shared/navigation.ts';
+import type { AppTab, DrawerHeight } from '../shared/navigation.ts';
 import { resolveLocation } from '../features/copilot/resolveLocation.ts';
 import type { useGeofence } from '../features/alarms/useGeofence.ts';
 import type { useRouteNetwork } from '../features/transit/useRouteNetwork.ts';
@@ -10,20 +12,23 @@ interface ActionOptions {
   network: Pick<ReturnType<typeof useRouteNetwork>, 'routes' | 'setVisibleRouteIds' | 'setHighlightedRouteId'>;
   planner: Pick<ReturnType<typeof useTripPlanner>,
     'setPointA' | 'setPointAAddress' | 'pointB' | 'setPointB' | 'pointBAddress' | 'setPointBAddress' |
-    'setPointP' | 'setSearchRadiusMeters'>;
+    'setPointP' | 'setSearchRadiusMeters' | 'setRouteTarget'>;
   handleActivateGeofence: ReturnType<typeof useGeofence>['handleActivateGeofence'];
   pois: POIItem[];
   setActiveTab: (tab: AppTab) => void;
+  setMobileDrawerHeight: (height: DrawerHeight) => void;
+  liveLocation: Coordinates | null;
   showToast: ShowToast;
 }
 
 export function createCopilotActions({
-  network, planner, handleActivateGeofence, pois, setActiveTab, showToast,
+  network, planner, handleActivateGeofence, pois, setActiveTab, setMobileDrawerHeight,
+  liveLocation, showToast,
 }: ActionOptions) {
   const { routes, setVisibleRouteIds, setHighlightedRouteId } = network;
   const {
     setPointA, setPointAAddress, pointB, setPointB, pointBAddress, setPointBAddress,
-    setPointP, setSearchRadiusMeters,
+    setPointP, setSearchRadiusMeters, setRouteTarget,
   } = planner;
 
   const handleExecutePlanRoute = (originName: string, destName: string) => {
@@ -91,8 +96,56 @@ export function createCopilotActions({
     showToast(`Copiloto: explorando ${category || query || 'lugares'}`);
   };
 
+  const handleNavigateToBusiness = (
+    business: BusinessSearchResult,
+    location: BusinessLocationItem
+  ) => {
+    const destination: Coordinates = [location.lon, location.lat];
+    const destinationName = [
+      business.name,
+      location.name?.trim() || location.addressDir?.trim(),
+    ].filter(Boolean).join(' · ');
+
+    setActiveTab('route');
+    setMobileDrawerHeight('half');
+    setPointB(destination);
+    setPointBAddress(destinationName);
+    setRouteTarget('B');
+
+    if (liveLocation) {
+      setPointA(liveLocation);
+      setPointAAddress('Mi ubicación actual');
+      showToast(`Calculando ruta hacia ${business.name}`);
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setPointA(null);
+      setPointAAddress('');
+      showToast('Selecciona tu punto A o activa tu ubicación para calcular la ruta.');
+      return;
+    }
+
+    showToast('Obteniendo tu ubicación para calcular la ruta...');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setPointA([position.coords.longitude, position.coords.latitude]);
+        setPointAAddress('Mi ubicación actual');
+        showToast(`Calculando ruta hacia ${business.name}`);
+      },
+      (error) => {
+        console.warn('No se pudo obtener la ubicación para navegar:', error);
+        setPointA(null);
+        setPointAAddress('');
+        setRouteTarget('A');
+        showToast('Selecciona tu punto A en el mapa para calcular la ruta.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
   return {
     handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine,
-    handleExecuteGeofence, handleExecuteExplorePlaces,
+    handleExecuteGeofence, handleExecuteExplorePlaces, handleNavigateToBusiness,
   };
 }

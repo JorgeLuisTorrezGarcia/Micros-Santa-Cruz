@@ -30,6 +30,67 @@ El frontend usa React, TypeScript y Vite. El código se organiza por funcionalid
 
 Mantén los imports directos. Si otra funcionalidad necesita un tipo de negocio, ubícalo en `domain/`. Si dos funcionalidades deben ejecutarse juntas, coordínalas en `app/`. Así los módulos de `features/` pueden seguir siendo independientes.
 
+## Cómo decide el copiloto qué responder
+
+El copiloto tiene dos formas de entender una consulta. La elección depende de
+la casilla de uso en línea que muestra la interfaz.
+
+### Cuando el usuario permite Gemini
+
+Primero, el usuario debe confirmar que tiene 18 años o más y aceptar enviar
+esa conversación a Gemini. Sin esa aceptación, la consulta no sale del
+dispositivo.
+
+Al aceptar, el frontend envía:
+
+- la consulta que escribió el usuario;
+- hasta seis mensajes anteriores de la misma conversación en línea;
+- una instrucción que indica qué puede hacer el asistente;
+- una lista de acciones disponibles, como buscar líneas, planificar una ruta,
+  activar una alarma o buscar negocios.
+
+Cada mensaje se limita antes de enviarse. El texto anterior solo se conserva
+para interpretar referencias como “también quiero zapatos” o “ahora busca
+fresas”. Reiniciar el chat elimina esa conversación visible y comienza una
+sesión distinta. El historial no se guarda como una conversación permanente
+en el navegador ni en PostgreSQL.
+
+Gemini puede indicar que debe ejecutarse una búsqueda de negocios. El frontend
+recibe esa indicación, envía la consulta al directorio y abre los resultados
+en el panel lateral de escritorio o en el panel inferior de móvil.
+
+### Cuando Gemini no está disponible o el usuario no acepta
+
+El frontend usa un intérprete local. Este intérprete no envía el texto a una
+inteligencia externa. Examina palabras completas y expresiones habituales,
+incluyendo algunas formas abreviadas o mal escritas, y transforma la consulta
+en una acción conocida.
+
+Por ejemplo, una frase con “tienda”, “comprar”, “ropa”, “zapatos”, “calzado”,
+“comer”, “celular”, “barbería” o “negocio” puede activar la búsqueda de
+negocios. Si la consulta describe una ruta, puede activar el planificador.
+Si solicita una línea por número, puede mostrar esa línea.
+
+Después de reconocer la intención, el frontend usa las mismas reglas de
+búsqueda del backend que usa la opción con Gemini. La diferencia está en
+cómo se reconoce lo que quiere el usuario, no en qué datos se pueden consultar.
+
+### Cómo se presentan los resultados
+
+El buscador recibe solo negocios que el administrador aprobó. La lista muestra
+el nombre, categoría, descripción, ubicaciones, teléfono y sitio web
+publicados. También muestra los nombres de productos y servicios, pero no
+sus etiquetas internas.
+
+Las etiquetas sí pueden ayudar al backend a encontrar una coincidencia. Por
+ejemplo, una tienda puede registrar el producto “Zapatos deportivos” con
+etiquetas como “calzado”, “zapatillas” y “deporte”. El usuario verá el
+nombre del producto, no esa lista técnica de etiquetas.
+
+El botón “Cómo llegar” convierte esa sucursal en el destino y usa la ubicación
+activa o el GPS del navegador como punto de partida. Si no obtiene la ubicación,
+permite elegir el punto A manualmente en el mapa.
+
 ## De GeoJSON a la animación
 
 1. [useRouteNetwork](src/features/transit/useRouteNetwork.ts) lee las rutas y calles de `public/data/`. [worker-client](src/workers/worker-client.ts) envía los datos al [worker](src/workers/route-worker.ts).

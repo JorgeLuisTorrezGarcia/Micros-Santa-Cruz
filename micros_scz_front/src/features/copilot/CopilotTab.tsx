@@ -1,4 +1,3 @@
-import type { BusinessSearchResult } from '../../domain/businesses.ts';
 import type { POIItem } from '../../domain/places.ts';
 import type { AgentChatMessage, AgentFunctionCall } from './chat.ts';
 import React, { useRef, useEffect, useState } from 'react';
@@ -17,8 +16,7 @@ interface CopilotTabProps {
   onExecuteGeofence: (targetName: string, thresholdMeters?: number) => void;
   onExecuteExplorePlaces: (category?: string, query?: string) => void;
   onExecuteBusinessSearch: (query: string) => void;
-  businessSearchResults: BusinessSearchResult[] | null;
-  onNavigateToTab: (tab: 'lines' | 'near' | 'route' | 'places') => void;
+  onNavigateToTab: (tab: 'lines' | 'near' | 'route' | 'places' | 'copilot') => void;
 }
 
 const QUICK_SUGGESTIONS = [
@@ -38,7 +36,6 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
   onExecuteGeofence,
   onExecuteExplorePlaces,
   onExecuteBusinessSearch,
-  businessSearchResults,
   onNavigateToTab,
   compact = false,
 }) => {
@@ -84,6 +81,7 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
       onNavigateToTab('places');
     } else if (name === 'searchBusinesses') {
       onExecuteBusinessSearch(args.query);
+      onNavigateToTab('copilot');
     }
 
     // Mark action as executed in message
@@ -198,57 +196,6 @@ export const CopilotTab: React.FC<CopilotTabProps & { compact?: boolean }> = ({
         messagesEndRef={messagesEndRef}
         executeFunctionCall={executeFunctionCall}
       />
-
-      {businessSearchResults !== null && (
-        <section className="max-h-44 flex-none space-y-1 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900/80 p-2">
-          <h3 className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-            Negocios encontrados · información publicada por el negocio
-          </h3>
-          {businessSearchResults.length === 0 ? (
-            <p className="py-2 text-[11px] text-slate-400">
-              No encontramos coincidencias en las fichas publicadas.
-            </p>
-          ) : businessSearchResults.map((business) => (
-            <article key={business.id} className="rounded-lg border border-slate-800 bg-slate-950/60 p-2">
-              <h4 className="text-[11px] font-semibold text-slate-100">{business.name}</h4>
-              <p className="text-[10px] text-emerald-300">{business.category}</p>
-              {business.description && (
-                <p className="mt-1 text-[10px] text-slate-300">{business.description}</p>
-              )}
-              {business.locations.map((location) => (
-                <p key={location.id} className="mt-1 text-[10px] text-slate-400">
-                  {location.name ? `${location.name} · ` : ''}
-                  {location.addressDir || `${location.lat.toFixed(4)}, ${location.lon.toFixed(4)}`}
-                </p>
-              ))}
-              {business.offers.length > 0 && (
-                <ul className="mt-2 space-y-1">
-                  {business.offers.map((offer) => (
-                    <li key={offer.id} className="text-[10px] text-slate-300">
-                      <span className="font-medium text-slate-100">{offer.name}</span>
-                      <span className="text-slate-500">
-                        {' · '}
-                        {offer.type === 'product' ? 'Producto' : 'Servicio'}
-                      </span>
-                      {offer.tags.length > 0 && (
-                        <span className="text-slate-400"> · {offer.tags.join(', ')}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px]">
-                {business.websiteUrl && (
-                  <a href={business.websiteUrl} target="_blank" rel="noopener noreferrer" className="text-sky-300 hover:underline">
-                    Sitio web
-                  </a>
-                )}
-                {business.phone && <span className="text-slate-300">{business.phone}</span>}
-              </div>
-            </article>
-          ))}
-        </section>
-      )}
 
       {/* Quick Suggestion Pills */}
       {messages.length <= 2 && (

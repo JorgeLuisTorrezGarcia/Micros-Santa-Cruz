@@ -1,4 +1,7 @@
-import type { BusinessSearchResult } from '../../domain/businesses.ts';
+import type {
+  BusinessLocationItem,
+  BusinessSearchResult,
+} from '../../domain/businesses.ts';
 import type { Coordinates } from '../../domain/geo.ts';
 import type { POIItem } from '../../domain/places.ts';
 import type { TripOption } from '../../domain/transit.ts';
@@ -28,6 +31,10 @@ export interface MapComponentProps {
   onMapStyleChange: (style: MapStyleKey) => void;
   customDataset?: Pick<CustomDatasetConfig, 'geoJson' | 'isVisible' | 'color'>;
   businessResults?: BusinessSearchResult[];
+  onBusinessDirections?: (
+    business: BusinessSearchResult,
+    location: BusinessLocationItem
+  ) => void;
   onRegisterCaptureMap?: (captureFn: (options?: { hidePins?: boolean }) => Promise<string>) => void;
 }
 

@@ -7,12 +7,19 @@ type CopilotProps = Pick<ComponentProps<typeof CopilotTab>, 'onNavigateToTab' | 
 export function AppCopilot({ onNavigateToTab, compact }: CopilotProps) {
   const {
     community: { pois, user },
-    businesses: { businessSearchResults, handleSearchBusinesses },
+    businesses: { handleSearchBusinesses },
+    ui: { setActiveTab, setMobileDrawerHeight },
     copilot: {
       handleExecutePlanRoute, handleExecuteNearby, handleExecuteHighlightLine,
       handleExecuteGeofence, handleExecuteExplorePlaces,
     },
   } = useController();
+
+  const handleSearchAndShowResults = (query: string) => {
+    setActiveTab('copilot');
+    setMobileDrawerHeight('half');
+    void handleSearchBusinesses(query);
+  };
 
   return (
     <CopilotTab
@@ -23,8 +30,7 @@ export function AppCopilot({ onNavigateToTab, compact }: CopilotProps) {
       onExecuteHighlightLine={handleExecuteHighlightLine}
       onExecuteGeofence={handleExecuteGeofence}
       onExecuteExplorePlaces={handleExecuteExplorePlaces}
-      onExecuteBusinessSearch={handleSearchBusinesses}
-      businessSearchResults={businessSearchResults}
+      onExecuteBusinessSearch={handleSearchAndShowResults}
       onNavigateToTab={onNavigateToTab}
       compact={compact}
     />
