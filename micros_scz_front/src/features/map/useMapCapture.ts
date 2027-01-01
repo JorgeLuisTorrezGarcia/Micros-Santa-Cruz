@@ -3,7 +3,7 @@ import type { MapComponentProps, MapMarkerOptions, MapTrackingRefs } from './map
 
 export function useMapCapture({
   mapRef, mapLoaded, onRegisterCaptureMap, markerARef, markerBRef, markerPRef,
-  markerPOIRef, markerUserLocationRef, businessMarkersRef,
+  markerPOIRef, markerUserLocationRef, locationMarkerRef, businessMarkersRef,
 }: MapTrackingRefs & Pick<MapComponentProps, 'onRegisterCaptureMap'> &
   Pick<MapMarkerOptions, 'markerARef' | 'markerBRef' | 'markerPRef' | 'markerPOIRef'>) {
   // Expose clean map capture without pins
@@ -51,6 +51,9 @@ export function useMapCapture({
         });
         if (markerUserLocationRef.current?.getElement()) {
           markersToHide.push(markerUserLocationRef.current.getElement());
+        }
+        if (locationMarkerRef.current?.getElement()) {
+          markersToHide.push(locationMarkerRef.current.getElement());
         }
       }
 

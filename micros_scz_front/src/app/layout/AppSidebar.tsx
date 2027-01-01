@@ -5,6 +5,7 @@ import type { AppController } from '../useAppController.ts';
 import { tabsConfig } from '../tabs.tsx';
 import { ActiveTabContent } from './ActiveTabContent.tsx';
 import { BusinessSearchResults } from '../../features/businesses/BusinessSearchResults.tsx';
+import { LocationCard } from '../../features/map/LocationCard.tsx';
 
 function getSidebarStatusLabel(controller: AppController) {
   const {
@@ -51,12 +52,16 @@ export function AppSidebar() {
   const {
     ui: {
       activeTab, setActiveTab, mobileDrawerHeight, setMobileDrawerHeight, isSidebarCollapsed,
-      setIsSidebarCollapsed,
+      setIsSidebarCollapsed, locationCard, setLocationCard,
     },
     businesses: {
       businessSearchQuery, businessSearchResults, clearBusinessSearch,
     },
     copilot: { handleNavigateToBusiness },
+    planner: {
+      setPointB, setPointBAddress, setRouteTarget, setPointP, setSearchRadiusMeters,
+    },
+    showToast,
   } = controller;
 
   const mobileTabContainerRef = useRef<HTMLDivElement>(null);
@@ -64,9 +69,51 @@ export function AppSidebar() {
   const sheetDragStartY = useRef<number | null>(null);
   const showBusinessResults =
     activeTab === 'copilot' && businessSearchResults !== null;
+  const showLocationCard = locationCard !== null;
   const handleClearBusinessResults = () => {
     clearBusinessSearch();
     setMobileDrawerHeight('collapsed');
+  };
+  const handleClearLocationCard = () => {
+    setLocationCard(null);
+    setMobileDrawerHeight('collapsed');
+  };
+  const handleSetLocationDestination = (coords: [number, number]) => {
+    setPointB(coords);
+    setPointBAddress('Punto seleccionado');
+    setRouteTarget('B');
+    setActiveTab('route');
+    setMobileDrawerHeight('half');
+    setLocationCard(null);
+    showToast('Punto seleccionado establecido como destino');
+  };
+  const handleSearchNearby = (coords: [number, number]) => {
+    setPointP(coords);
+    setSearchRadiusMeters(500);
+    setActiveTab('near');
+    setMobileDrawerHeight('half');
+    setLocationCard(null);
+    showToast('Buscando micros cerca del punto');
+  };
+  const handleShareLocation = async (coords: [number, number]) => {
+    const [lon, lat] = coords;
+    const url = `https://www.google.com/maps?q=${lat.toFixed(6)},${lon.toFixed(6)}`;
+    const text = `Punto seleccionado: ${lat.toFixed(6)}, ${lon.toFixed(6)}\n${url}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Punto seleccionado', text, url });
+        showToast('Punto compartido');
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(text);
+        showToast('Coordenadas copiadas');
+      } else {
+        showToast('No se pudo compartir en este navegador');
+      }
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      console.warn('No se pudo compartir el punto:', error);
+      showToast('No se pudo compartir el punto');
+    }
   };
   useEffect(() => {
     const el = mobileTabItemRefs.current[activeTab];
@@ -75,12 +122,16 @@ export function AppSidebar() {
 
   const handleSheetPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     sheetDragStartY.current = event.clientY;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   };
 
   const handleSheetPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (sheetDragStartY.current === null) return;
     const distance = sheetDragStartY.current - event.clientY;
     sheetDragStartY.current = null;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
     if (distance > 36) {
       setMobileDrawerHeight((current) =>
         current === 'collapsed' ? 'half' : current === 'half' ? 'full' : 'full'
@@ -97,6 +148,8 @@ export function AppSidebar() {
         className={`flex flex-col absolute left-0 right-0 bottom-0 z-30 pb-[env(safe-area-inset-bottom)] bg-slate-900/95 backdrop-blur-xl border-t border-slate-700/80 rounded-t-2xl shadow-2xl transition-all duration-300 md:top-3 md:left-3 md:bottom-3 md:right-auto md:z-20 md:h-auto md:w-96 lg:w-[26rem] md:pb-0 md:bg-slate-900/92 md:border md:border-slate-700/70 md:rounded-2xl ${
           isSidebarCollapsed ? 'md:-translate-x-[calc(100%+1rem)]' : ''
         } ${
+          locationCard ? 'md:hidden' : ''
+        } ${
           mobileDrawerHeight === 'collapsed'
             ? 'h-16'
             : mobileDrawerHeight === 'half'
@@ -108,7 +161,9 @@ export function AppSidebar() {
         <div className="hidden p-3 border-b border-slate-800 md:flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="font-bold text-sm text-slate-100">
-              {showBusinessResults ? 'Negocios encontrados' : tabsConfig.find((t) => t.id === activeTab)?.label}
+              {showBusinessResults
+                ? 'Negocios encontrados'
+                : tabsConfig.find((t) => t.id === activeTab)?.label}
             </span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
               {showBusinessResults
@@ -128,12 +183,43 @@ export function AppSidebar() {
           </div>
         </div>
 
-        {showBusinessResults ? (
+        {showLocationCard ? (
           <div
             className="relative flex h-14 flex-none touch-none items-center justify-between border-b border-slate-800 px-3 md:hidden"
             onPointerDown={handleSheetPointerDown}
             onPointerUp={handleSheetPointerUp}
-            onPointerCancel={() => { sheetDragStartY.current = null; }}
+            onPointerCancel={(event) => {
+              sheetDragStartY.current = null;
+              if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
+          >
+            <span className="pointer-events-none absolute left-1/2 top-1.5 h-1 w-12 -translate-x-1/2 rounded-full bg-slate-500" />
+            <div className="min-w-0 pt-2">
+              <h2 className="truncate text-xs font-bold text-slate-100">Punto seleccionado</h2>
+              <p className="text-[10px] text-slate-400">Coordenadas e información</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearLocationCard}
+              className="mt-1 rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-300"
+              aria-label="Cerrar información del punto"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </button>
+          </div>
+        ) : showBusinessResults ? (
+          <div
+            className="relative flex h-14 flex-none touch-none items-center justify-between border-b border-slate-800 px-3 md:hidden"
+            onPointerDown={handleSheetPointerDown}
+            onPointerUp={handleSheetPointerUp}
+            onPointerCancel={(event) => {
+              sheetDragStartY.current = null;
+              if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
           >
             <span className="pointer-events-none absolute left-1/2 top-1.5 h-1 w-12 -translate-x-1/2 rounded-full bg-slate-500" />
             <div className="min-w-0 pt-2">
@@ -152,7 +238,18 @@ export function AppSidebar() {
             </button>
           </div>
         ) : (
-          <div className="md:hidden flex-none p-2 border-b border-slate-800 flex items-center justify-between gap-1">
+          <div
+            className="relative md:hidden flex-none touch-none pt-4 pb-2 px-2 border-b border-slate-800 flex items-center justify-between gap-1"
+            onPointerDown={handleSheetPointerDown}
+            onPointerUp={handleSheetPointerUp}
+            onPointerCancel={(event) => {
+              sheetDragStartY.current = null;
+              if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
+          >
+            <span className="pointer-events-none absolute left-1/2 top-2 h-1 w-12 -translate-x-1/2 rounded-full bg-slate-500" />
             <div className="flex items-center min-w-0 flex-1 relative">
               <button
                 type="button"
@@ -220,7 +317,18 @@ export function AppSidebar() {
         <div className={`min-h-0 flex-1 p-3 overflow-y-auto md:block md:overflow-hidden ${
           mobileDrawerHeight === 'collapsed' ? 'hidden' : ''
         }`}>
-          {showBusinessResults ? (
+          {showLocationCard ? (
+            <div className="h-full md:hidden">
+              <LocationCard
+                coords={locationCard!.coords}
+                variant="mobile"
+                onClose={handleClearLocationCard}
+                onSetDestination={handleSetLocationDestination}
+                onSearchNearby={handleSearchNearby}
+                onShare={handleShareLocation}
+              />
+            </div>
+          ) : showBusinessResults ? (
             <>
               <div className="h-full md:hidden">
                 <BusinessSearchResults

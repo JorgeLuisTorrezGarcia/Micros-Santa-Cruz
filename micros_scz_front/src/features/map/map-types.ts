@@ -35,6 +35,8 @@ export interface MapComponentProps {
     business: BusinessSearchResult,
     location: BusinessLocationItem
   ) => void;
+  onLocationLongPress?: (coords: Coordinates) => void;
+  locationCardCoords?: Coordinates | null;
   onRegisterCaptureMap?: (captureFn: (options?: { hidePins?: boolean }) => Promise<string>) => void;
 }
 
@@ -45,15 +47,18 @@ export interface MapMarkerOptions {
   markerBRef: { current: maplibregl.Marker | null };
   markerPRef: { current: maplibregl.Marker | null };
   markerPOIRef: { current: maplibregl.Marker | null };
+  locationMarkerRef: { current: maplibregl.Marker | null };
   pointA: Coordinates | null;
   pointB: Coordinates | null;
   pointP: Coordinates | null;
   selectedPOI: POIItem | null;
+  locationCardCoords: Coordinates | null;
 }
 
 export interface MapTrackingRefs {
   mapRef: React.RefObject<maplibregl.Map | null>;
   mapLoaded: boolean;
   markerUserLocationRef: React.RefObject<maplibregl.Marker | null>;
+  locationMarkerRef: React.RefObject<maplibregl.Marker | null>;
   businessMarkersRef: React.RefObject<maplibregl.Marker[]>;
 }

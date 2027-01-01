@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Coordinates } from '../domain/geo.ts';
 import type { FeedbackTargetType } from '../domain/reports.ts';
 import type { TripOption } from '../domain/transit.ts';
 import type { AppTab, DrawerHeight } from '../shared/navigation.ts';
@@ -8,6 +9,9 @@ export function useNavigation() {
   const [mobileDrawerHeight, setMobileDrawerHeight] = useState<DrawerHeight>('half');
   const [isHelpOpen, setIsHelpOpen] = useState<boolean>(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [locationCard, setLocationCard] = useState<{
+    coords: Coordinates;
+  } | null>(null);
 
   // 3D Navigation Map Animation state
   const [selectedAnimationTrip, setSelectedAnimationTrip] = useState<TripOption | null>(null);
@@ -27,6 +31,6 @@ export function useNavigation() {
     activeTab, setActiveTab, mobileDrawerHeight, setMobileDrawerHeight, isSidebarCollapsed,
     setIsSidebarCollapsed, isHelpOpen, setIsHelpOpen, selectedAnimationTrip,
     setSelectedAnimationTrip, isFeedbackModalOpen, setIsFeedbackModalOpen, feedbackDefaultTarget,
-    handleOpenFeedback,
+    handleOpenFeedback, locationCard, setLocationCard,
   };
 }

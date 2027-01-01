@@ -34,6 +34,8 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   customDataset,
   businessResults = [],
   onBusinessDirections,
+  onLocationLongPress,
+  locationCardCoords = null,
   onRegisterCaptureMap,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -51,6 +53,8 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   onMapClickPointRef.current = onMapClickPoint;
   const onSelectRouteRef = useRef(onSelectRoute);
   onSelectRouteRef.current = onSelectRoute;
+  const onLocationLongPressRef = useRef(onLocationLongPress);
+  onLocationLongPressRef.current = onLocationLongPress;
 
   // Markers refs for smooth updates without tearing down the map
   const markerARef = useRef<maplibregl.Marker | null>(null);
@@ -59,10 +63,14 @@ export const MapComponent: React.FC<MapComponentProps> = ({
   const markerPOIRef = useRef<maplibregl.Marker | null>(null);
   const businessMarkersRef = useRef<maplibregl.Marker[]>([]);
   const markerUserLocationRef = useRef<maplibregl.Marker | null>(null);
+  const locationMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
 
   useMapCapture({
     mapRef, mapLoaded, onRegisterCaptureMap, markerARef, markerBRef, markerPRef,
-    markerPOIRef, markerUserLocationRef, businessMarkersRef,
+    markerPOIRef, markerUserLocationRef, locationMarkerRef, businessMarkersRef,
   });
 
   const mapInitialDataRef = useRef({ geoJsonData, customDataset });
@@ -99,6 +107,10 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     );
 
     const handleMapClick = (e: maplibregl.MapMouseEvent) => {
+      if (longPressTriggeredRef.current) {
+        longPressTriggeredRef.current = false;
+        return;
+      }
       const clickedCoords: Coordinates = [e.lngLat.lng, e.lngLat.lat];
       onMapClickPointRef.current(clickedCoords);
     };
@@ -126,7 +138,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({
         bearing: map.getBearing(),
         pitch: map.getPitch(),
       };
-      for (const ref of [markerARef, markerBRef, markerPRef, markerPOIRef, markerUserLocationRef]) {
+      for (const ref of [markerARef, markerBRef, markerPRef, markerPOIRef, markerUserLocationRef, locationMarkerRef]) {
         ref.current?.remove();
         ref.current = null;
       }
@@ -136,6 +148,78 @@ export const MapComponent: React.FC<MapComponentProps> = ({
       mapRef.current = null;
     };
   }, [mapStyle]);
+
+  useEffect(() => {
+    if (!mapLoaded || !mapRef.current || !mapContainerRef.current) return;
+    const container = mapContainerRef.current;
+    const map = mapRef.current;
+
+    const clearLongPress = () => {
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if ((event.target as HTMLElement).closest('.maplibregl-marker')) return;
+      clearLongPress();
+      longPressStartRef.current = { x: event.clientX, y: event.clientY };
+      longPressTimerRef.current = window.setTimeout(() => {
+        if (!longPressStartRef.current) return;
+        const rect = container.getBoundingClientRect();
+        const point = map.unproject([
+          longPressStartRef.current.x - rect.left,
+          longPressStartRef.current.y - rect.top,
+        ]);
+        longPressTriggeredRef.current = true;
+        onLocationLongPressRef.current?.([point.lng, point.lat]);
+        window.setTimeout(() => {
+          longPressTriggeredRef.current = false;
+        }, 800);
+      }, 520);
+    };
+    const handlePointerMove = (event: PointerEvent) => {
+      if (!longPressStartRef.current) return;
+      const distance = Math.hypot(
+        event.clientX - longPressStartRef.current.x,
+        event.clientY - longPressStartRef.current.y
+      );
+      if (distance > 12) clearLongPress();
+    };
+    const handlePointerUp = () => {
+      clearLongPress();
+      longPressStartRef.current = null;
+    };
+    const handleContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+      const rect = container.getBoundingClientRect();
+      const point = map.unproject([
+        event.clientX - rect.left,
+        event.clientY - rect.top,
+      ]);
+      longPressTriggeredRef.current = true;
+      onLocationLongPressRef.current?.([point.lng, point.lat]);
+      window.setTimeout(() => {
+        longPressTriggeredRef.current = false;
+      }, 800);
+    };
+
+    container.addEventListener('pointerdown', handlePointerDown);
+    container.addEventListener('pointermove', handlePointerMove);
+    container.addEventListener('pointerup', handlePointerUp);
+    container.addEventListener('pointercancel', handlePointerUp);
+    container.addEventListener('contextmenu', handleContextMenu);
+    return () => {
+      clearLongPress();
+      container.removeEventListener('pointerdown', handlePointerDown);
+      container.removeEventListener('pointermove', handlePointerMove);
+      container.removeEventListener('pointerup', handlePointerUp);
+      container.removeEventListener('pointercancel', handlePointerUp);
+      container.removeEventListener('contextmenu', handleContextMenu);
+      longPressStartRef.current = null;
+    };
+  }, [mapLoaded]);
 
   useEffect(() => {
     if (!mapLoaded || !mapRef.current) return;
@@ -187,16 +271,18 @@ export const MapComponent: React.FC<MapComponentProps> = ({
     markerBRef,
     markerPRef,
     markerPOIRef,
+    locationMarkerRef,
     pointA,
     pointB,
     pointP,
     selectedPOI,
+    locationCardCoords,
   });
 
   useMapTracking({
     mapRef, mapLoaded, liveLocation, isLiveLocationActive, businessResults,
     onBusinessDirections,
-    businessMarkersRef, markerUserLocationRef,
+    businessMarkersRef, markerUserLocationRef, locationMarkerRef,
   });
 
   return (

@@ -24,7 +24,7 @@ export function useMapTracking({
         const element = document.createElement('button');
         element.type = 'button';
         element.className =
-          'flex h-9 max-w-48 items-center gap-1.5 rounded-full border-2 border-white bg-emerald-700 px-2.5 text-left text-[11px] font-bold text-white shadow-xl shadow-emerald-950/50 transition hover:scale-105';
+          'flex h-9 max-w-48 items-center gap-1.5 rounded-full border-2 border-white bg-emerald-700 px-2.5 text-left text-[11px] font-bold text-white shadow-xl shadow-emerald-950/50';
         element.title = `${business.name}${location.name ? ` · ${location.name}` : ''}`;
         element.setAttribute('aria-label', `Negocio en el mapa: ${business.name}`);
         element.textContent = business.name;

@@ -128,11 +128,6 @@ export function useTripPlanner({
         setPointBAddress('');
         showToast('Punto B fijado. Calculando rutas...');
       }
-    } else {
-      // In other modes, click sets point P and switches to near mode for convenience
-      setPointP(coords);
-      setActiveTab('near');
-      showToast('Punto seleccionado para consulta cercana');
     }
   };
 

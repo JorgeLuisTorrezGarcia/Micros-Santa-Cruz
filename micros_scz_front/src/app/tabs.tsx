@@ -1,4 +1,4 @@
-import { Bus, MapPin, Route as RouteIcon, Radar, Store } from 'lucide-react';
+import { Bus, MapPin, Route as RouteIcon, Store } from 'lucide-react';
 
 export const SimuNavidenoIcon = ({ className }: { className?: string }) => (
   <img src="/assets/simu.webp" alt="" className={className} />
@@ -7,7 +7,6 @@ export const SimuNavidenoIcon = ({ className }: { className?: string }) => (
 export const tabsConfig = [
   { id: 'copilot', label: 'SIMU', icon: SimuNavidenoIcon },
   { id: 'lines', label: 'Líneas', icon: Bus },
-  { id: 'near', label: 'Cerca', icon: Radar },
   { id: 'route', label: 'Navegación', icon: RouteIcon },
   { id: 'places', label: 'Lugares', icon: MapPin },
   { id: 'business', label: 'Mi negocio', icon: Store },

@@ -60,7 +60,10 @@ export function useAppController() {
 
   const handleMapClickPoint = (coords: Coordinates) => {
     planner.cancelLocation();
-    if (!picking.capturePoint(coords)) planner.handleMapPoint(coords);
+    if (!picking.capturePoint(coords)) {
+      ui.setLocationCard(null);
+      planner.handleMapPoint(coords);
+    }
   };
 
   const handleClearMap = () => {

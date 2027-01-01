@@ -9,10 +9,12 @@ export function useMapMarkers({
   markerBRef,
   markerPRef,
   markerPOIRef,
+  locationMarkerRef,
   pointA,
   pointB,
   pointP,
   selectedPOI,
+  locationCardCoords,
 }: MapMarkerOptions) {
   // Marker helper
   const createMarkerElement = (
@@ -115,4 +117,31 @@ export function useMapMarkers({
       }
     }
   }, [selectedPOI, mapRef, mapStyle]);
+
+  // Selected map point shown by the long-press location card
+  useEffect(() => {
+    if (!mapRef.current) return;
+    if (locationCardCoords) {
+      if (!locationMarkerRef.current) {
+        const el = document.createElement('div');
+        el.className = 'relative flex h-12 w-12 items-center justify-center';
+        el.setAttribute('aria-label', 'Punto seleccionado');
+        el.innerHTML = `
+          <span class="absolute h-10 w-10 animate-pulse rounded-full border-2 border-sky-300/70 bg-sky-400/20"></span>
+          <span class="relative h-6 w-6 rounded-full border-[3px] border-white bg-sky-500 shadow-xl shadow-sky-950/70"></span>
+        `;
+        locationMarkerRef.current = new maplibregl.Marker({
+          element: el,
+          anchor: 'center',
+        })
+          .setLngLat(locationCardCoords)
+          .addTo(mapRef.current);
+      } else {
+        locationMarkerRef.current.setLngLat(locationCardCoords);
+      }
+    } else if (locationMarkerRef.current) {
+      locationMarkerRef.current.remove();
+      locationMarkerRef.current = null;
+    }
+  }, [locationCardCoords, mapRef, mapStyle]);
 }
